@@ -6,6 +6,7 @@
 
 const W = 720, H = 1280;
 const FONT_STACK = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+const ZOOM_MIN = 1, ZOOM_MAX = 2, ZOOM_STEP = 0.05, ZOOM_DEFAULT = 1;
 const LS_KEY = 'sss:settings:v1';
 const LS_GEMINI = 'sss:geminiKey';
 const DEFAULT_BANNER = '쿠팡 파트너스 활동으로 수수료를 제공받습니다';
@@ -92,6 +93,7 @@ const state = {
   subSize: 54,
   banner: true,
   bannerText: DEFAULT_BANNER,
+  safeGuide: false,
   exported: false,
 };
 
@@ -111,7 +113,7 @@ function saveSettings() {
         step: state.step, product: state.product, script: state.script,
         speed: state.speed, audioMode: state.audioMode, subStyle: state.subStyle,
         subPos: state.subPos, subSize: state.subSize, banner: state.banner,
-        bannerText: state.bannerText, exported: state.exported, fmt: recFormat,
+        bannerText: state.bannerText, safeGuide: state.safeGuide, exported: state.exported, fmt: recFormat,
       }));
     } catch (e) { /* 저장 공간이 없어도 동작에는 지장 없음 */ }
   }, 250);
@@ -130,6 +132,7 @@ function loadSettings() {
   if (typeof s.subSize === 'number') state.subSize = clamp(s.subSize, 36, 80);
   if (typeof s.banner === 'boolean') state.banner = s.banner;
   if (typeof s.bannerText === 'string') state.bannerText = s.bannerText;
+  if (typeof s.safeGuide === 'boolean') state.safeGuide = s.safeGuide;
   if (typeof s.exported === 'boolean') state.exported = s.exported;
   if (['auto', 'mp4', 'webm'].includes(s.fmt)) recFormat = s.fmt;
   if (typeof s.step === 'number' && s.step >= 1 && s.step <= 4) state.step = s.step;
@@ -145,7 +148,7 @@ function goTo(n, opts = {}) {
   });
   updateTicks();
   if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (n === 4) refreshPreview(60);
+  if (n === 4) { refreshPreview(60); syncTransformUI(); }
   saveSettings();
 }
 
@@ -406,7 +409,7 @@ function seekToTime(v, t) {
   });
 }
 
-async function makeThumb(vEl) {
+async function makeThumb(vEl, mirror, zoom) {
   const dur = isFinite(vEl.duration) && vEl.duration > 0 ? vEl.duration : 0;
   const at = dur ? Math.min(Math.max(0.1, dur * 0.15), Math.max(0.1, dur - 0.15)) : 0;
   await seekToTime(vEl, at);
@@ -418,7 +421,12 @@ async function makeThumb(vEl) {
   if (vEl.videoWidth && vEl.videoHeight) {
     const s = Math.max(180 / vEl.videoWidth, 320 / vEl.videoHeight);
     const w = vEl.videoWidth * s, h = vEl.videoHeight * s;
-    try { cx.drawImage(vEl, (180 - w) / 2, (320 - h) / 2, w, h); } catch (e) { /* ignore */ }
+    const z = clamp(Number(zoom) || ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX);
+    cx.save();
+    cx.translate(90, 160);
+    cx.scale(mirror ? -z : z, z);
+    try { cx.drawImage(vEl, -w / 2, -h / 2, w, h); } catch (e) { /* ignore */ }
+    cx.restore();
   }
   try { return c.toDataURL('image/jpeg', 0.72); } catch (e) { return ''; }
 }
@@ -444,14 +452,14 @@ async function addVideoFiles(fileList) {
     vEl.disablePictureInPicture = true;
     $('#videoStage').appendChild(vEl);
 
-    const v = { id, file, url, name: file.name, duration: 0, thumb: '', el: vEl, node: null, gain: null };
+    const v = { id, file, url, name: file.name, duration: 0, thumb: '', el: vEl, node: null, gain: null, mirror: false, zoom: ZOOM_DEFAULT };
     state.videos.push(v);
     added++;
     renderVideoList();
 
     await loadVideoMeta(vEl);
     v.duration = isFinite(vEl.duration) && vEl.duration > 0 ? vEl.duration : 0;
-    v.thumb = await makeThumb(vEl);
+    v.thumb = await makeThumb(vEl, v.mirror, v.zoom);
     renderVideoList();
   }
 
@@ -472,12 +480,20 @@ function renderVideoList() {
   const list = $('#videoList');
   $('#videoCount').textContent = state.videos.length + '개';
   $('#videoEmpty').hidden = state.videos.length > 0;
-  list.innerHTML = state.videos.map((v, i) => `
-    <div class="video-card" data-id="${v.id}">
+  const batch = $('#fxBatch');
+  if (batch) batch.hidden = state.videos.length === 0;
+  const am = $('#allMirrorBtn');
+  if (am) am.classList.toggle('on', state.videos.length > 0 && state.videos.every(v => v.mirror));
+  list.innerHTML = state.videos.map((v, i) => {
+    const z = Math.round((Number(v.zoom) || ZOOM_DEFAULT) * 100);
+    const tag = [v.mirror ? '↔️' : '', z !== 100 ? z + '%' : ''].filter(Boolean).join(' ');
+    return `
+    <div class="video-card${tag ? ' has-fx' : ''}" data-id="${v.id}">
       <div class="video-thumb">
         ${v.thumb ? `<img src="${v.thumb}" alt="">` : '<span style="color:#8b95a5;font-size:12px">불러오는 중…</span>'}
         <span class="no">${i + 1}</span>
         <span class="dur">${v.duration ? fmt1(v.duration) + '초' : '—'}</span>
+        ${tag ? `<span class="fx-tag">${esc(tag)}</span>` : ''}
       </div>
       <div class="video-meta">
         <div class="video-name" title="${esc(v.name)}">${esc(v.name)}</div>
@@ -486,8 +502,101 @@ function renderVideoList() {
           <button data-act="right" ${i === state.videos.length - 1 ? 'disabled' : ''} aria-label="뒤로">›</button>
           <button data-act="del" class="del" aria-label="삭제">🗑</button>
         </div>
+        <div class="video-fx">
+          <button class="fx-mirror${v.mirror ? ' on' : ''}" data-act="mirror" aria-pressed="${v.mirror ? 'true' : 'false'}">↔️ 좌우반전</button>
+          <label class="fx-zoom">
+            <span class="fx-zoom-lab">🔍 확대</span>
+            <input type="range" data-act="zoom" min="${ZOOM_MIN * 100}" max="${ZOOM_MAX * 100}" step="${ZOOM_STEP * 100}" value="${z}" aria-label="${i + 1}번 영상 확대 배율">
+            <b>${z}%</b>
+          </label>
+        </div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+}
+
+/* ---- 좌우반전 · 확대 ---- */
+function readZoom(v) {
+  return clamp(Number(v && v.zoom) || ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX);
+}
+
+async function refreshThumb(v) {
+  if (v && !player.playing && !player.exporting && v.el.readyState >= 2 && v.el.videoWidth) {
+    const keep = v.el.currentTime;
+    v.thumb = await makeThumb(v.el, v.mirror, v.zoom);
+    try { v.el.currentTime = keep; } catch (e) { /* ignore */ }
+  }
+  renderVideoList();
+  renderTimeline();
+  syncTransformUI();
+  if (state.step !== 4) return;
+  if (player.playing || player.exporting) drawFrame(); else seekTo(player.t);
+}
+
+async function refreshAllThumbs() {
+  const canThumb = !player.playing && !player.exporting;
+  for (const v of state.videos) {
+    if (!canThumb || v.el.readyState < 2 || !v.el.videoWidth) continue;
+    const keep = v.el.currentTime;
+    v.thumb = await makeThumb(v.el, v.mirror, v.zoom);
+    try { v.el.currentTime = keep; } catch (e) { /* ignore */ }
+  }
+  renderVideoList();
+  renderTimeline();
+  syncTransformUI();
+  if (state.step !== 4) return;
+  if (player.playing || player.exporting) drawFrame(); else seekTo(player.t);
+}
+
+function setAllMirror(on) {
+  if (!state.videos.length) return;
+  state.videos.forEach(v => { v.mirror = !!on; });
+  refreshAllThumbs();
+  toast(on ? '모든 영상을 좌우반전했어요.' : '모든 영상의 좌우반전을 껐어요.');
+}
+
+function setAllZoom(z) {
+  if (!state.videos.length) return;
+  const target = clamp(z, ZOOM_MIN, ZOOM_MAX);
+  state.videos.forEach(v => { v.zoom = target; });
+  refreshAllThumbs();
+  toast('모든 영상을 ' + Math.round(target * 100) + '%로 맞췄어요.');
+}
+
+/* ---- 4단계: 지금 보고 있는 컷의 화면 ---- */
+function fxCutIndex() {
+  if (!state.cuts.length) return -1;
+  return locate(player.t).i;
+}
+
+function currentFxVideo() {
+  const cut = state.cuts[fxCutIndex()];
+  return cut ? videoById(cut.videoId) : null;
+}
+
+function syncTransformUI() {
+  const idx = fxCutIndex();
+  const cut = state.cuts[idx];
+  const v = cut ? videoById(cut.videoId) : null;
+  const z = v ? Math.round(readZoom(v) * 100) : 100;
+  const range = $('#fxZoomRange');
+  if (!range) return;
+  range.value = String(z);
+  range.disabled = !v;
+  $('#fxZoomVal').textContent = z + '%';
+  const mb = $('#fxMirrorBtn');
+  mb.disabled = !v;
+  mb.classList.toggle('on', !!(v && v.mirror));
+  mb.setAttribute('aria-pressed', v && v.mirror ? 'true' : 'false');
+  $('#fxResetBtn').disabled = !v;
+  const no = v ? state.videos.findIndex(x => x.id === v.id) + 1 : 0;
+  $('#fxCutLabel').textContent = v ? `영상 ${no} · ${idx + 1}번 컷` : (cut ? `${idx + 1}번 컷 · 영상 없음` : '컷 없음');
+  const shared = v ? state.cuts.filter(c => c.videoId === v.id).length : 0;
+  $('#fxNote').textContent = v
+    ? (shared > 1
+      ? `같은 영상을 쓰는 컷 ${shared}개가 함께 바뀌어요. 확대하면 가장자리가 잘리니 워터마크·자막이 잘리지 않는지 보며 맞춰 주세요.`
+      : '확대하면 가장자리가 잘려요. 워터마크·자막이 잘리지 않는지 보면서 맞춰 주세요.')
+    : '이 컷에는 아직 영상이 없어요. 2단계에서 영상을 넣어 주세요.';
 }
 
 function moveVideo(id, dir) {
@@ -776,12 +885,23 @@ async function aiScript() {
    ========================================================== */
 const player = { playing: false, exporting: false, t: 0, t0: 0, wall0: 0, raf: 0, idx: -1 };
 
-function drawCover(video) {
+function drawCover(video, mirror, zoom) {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return false;
   const s = Math.max(W / vw, H / vh);
   const w = vw * s, h = vh * s;
-  try { ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h); return true; } catch (e) { return false; }
+  const z = clamp(Number(zoom) || ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(mirror ? -z : z, z);
+  try {
+    ctx.drawImage(video, -w / 2, -h / 2, w, h);
+    ctx.restore();
+    return true;
+  } catch (e) {
+    ctx.restore();
+    return false;
+  }
 }
 
 function wrapText(text, maxWidth, maxLines) {
@@ -878,6 +998,23 @@ function drawPlaceholder(cut, index) {
   ctx.restore();
 }
 
+function drawSafeGuide() {
+  if (!state.safeGuide || player.exporting) return;
+  const ix = W * 0.06, top = H * 0.09, bottom = H * 0.18;
+  ctx.save();
+  ctx.setLineDash([18, 14]);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(96,165,250,.9)';
+  ctx.strokeRect(ix, top, W - ix * 2, H - top - bottom);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(96,165,250,.95)';
+  ctx.font = `700 22px ${FONT_STACK}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('안전선 (미리보기 전용)', ix + 12, top + 12);
+  ctx.restore();
+}
+
 function drawFrame() {
   ctx.fillStyle = '#0b0d12';
   ctx.fillRect(0, 0, W, H);
@@ -887,11 +1024,12 @@ function drawFrame() {
   let drew = false;
   if (cut) {
     const v = videoById(cut.videoId);
-    if (v && v.el.readyState >= 2 && v.el.videoWidth) drew = drawCover(v.el);
+    if (v && v.el.readyState >= 2 && v.el.videoWidth) drew = drawCover(v.el, v.mirror, v.zoom);
   }
   if (!drew) drawPlaceholder(cut, i);
   drawBanner();
   if (cut) drawSubtitle(cut.text);
+  drawSafeGuide();
   if (!state.cuts.length) {
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,.5)';
@@ -1161,6 +1299,7 @@ async function seekTo(t) {
 function markTimelineActive(index) {
   const segs = $$('#timeline .tl-seg');
   segs.forEach((s, i) => s.classList.toggle('active', i === index));
+  syncTransformUI();
 }
 
 /* ---- 타임라인 ---- */
@@ -1180,6 +1319,7 @@ function renderTimeline() {
   }).join('');
   $('#tlNote').textContent = '컷을 누르면 그 장면으로 이동해요';
   updateTotals();
+  syncTransformUI();
 }
 
 /* ==========================================================
@@ -1512,6 +1652,39 @@ function bindEvents() {
     if (act.dataset.act === 'left') moveVideo(id, -1);
     if (act.dataset.act === 'right') moveVideo(id, 1);
     if (act.dataset.act === 'del') removeVideo(id);
+    if (act.dataset.act === 'mirror') {
+      const v = videoById(id);
+      if (!v) return;
+      v.mirror = !v.mirror;
+      refreshThumb(v);
+    }
+  });
+  $('#videoList').addEventListener('input', (e) => {
+    const el = e.target.closest('[data-act="zoom"]');
+    if (!el) return;
+    const card = el.closest('[data-id]');
+    const v = card && videoById(card.dataset.id);
+    if (!v) return;
+    v.zoom = clamp(Number(el.value) / 100, ZOOM_MIN, ZOOM_MAX);
+    const b = el.parentElement && el.parentElement.querySelector('b');
+    if (b) b.textContent = Math.round(v.zoom * 100) + '%';
+  });
+  $('#videoList').addEventListener('change', (e) => {
+    const el = e.target.closest('[data-act="zoom"]');
+    if (!el) return;
+    const card = el.closest('[data-id]');
+    const v = card && videoById(card.dataset.id);
+    if (!v) return;
+    refreshThumb(v);
+  });
+  $('#allMirrorBtn').addEventListener('click', () => {
+    if (!state.videos.length) return toast('영상을 먼저 넣어 주세요.');
+    setAllMirror(!state.videos.every(v => v.mirror));
+  });
+  $('#fxBatch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zoom]');
+    if (!b) return;
+    setAllZoom(Number(b.dataset.zoom));
   });
   $('#assignBtn').addEventListener('click', assignVideosToCuts);
 
@@ -1614,6 +1787,39 @@ function bindEvents() {
     seekTo(cutStartAt(Number(seg.dataset.i)) + 0.01);
   });
 
+  // 영상 화면(확대·반전)
+  $('#fxMirrorBtn').addEventListener('click', () => {
+    const v = currentFxVideo();
+    if (!v) return toast('이 컷에 영상이 없어요.');
+    v.mirror = !v.mirror;
+    refreshThumb(v);
+  });
+  $('#fxZoomRange').addEventListener('input', (e) => {
+    const v = currentFxVideo();
+    if (!v) return;
+    v.zoom = clamp(Number(e.target.value) / 100, ZOOM_MIN, ZOOM_MAX);
+    $('#fxZoomVal').textContent = Math.round(v.zoom * 100) + '%';
+    drawFrame();
+  });
+  $('#fxZoomRange').addEventListener('change', () => {
+    const v = currentFxVideo();
+    if (!v) return;
+    refreshThumb(v);
+  });
+  $('#fxResetBtn').addEventListener('click', () => {
+    const v = currentFxVideo();
+    if (!v) return toast('이 컷에 영상이 없어요.');
+    v.mirror = false;
+    v.zoom = ZOOM_DEFAULT;
+    refreshThumb(v);
+    toast('이 영상을 원래 화면(100%)으로 돌렸어요.');
+  });
+  $('#safeGuide').addEventListener('change', (e) => {
+    state.safeGuide = e.target.checked;
+    drawFrame();
+    saveSettings();
+  });
+
   // 자막 설정
   $('#subStyle').addEventListener('change', (e) => { state.subStyle = e.target.value; drawFrame(); saveSettings(); });
   $('#subPos').addEventListener('change', (e) => { state.subPos = e.target.value; drawFrame(); saveSettings(); });
@@ -1688,6 +1894,7 @@ function applyStateToUI() {
   $('#sizeVal').textContent = String(state.subSize);
   $('#bannerOn').checked = state.banner;
   $('#bannerText').value = state.bannerText;
+  $('#safeGuide').checked = !!state.safeGuide;
   if (state.keywords.length) renderKeywords();
   renderAudio();
 }
@@ -1708,6 +1915,7 @@ function init() {
   drawFrame();
   updatePlayUI();
   updatePlayButton();
+  syncTransformUI();
   window.scrollTo({ top: 0 });
 }
 

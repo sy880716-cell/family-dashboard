@@ -220,6 +220,37 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 .video-acts button.del:hover{background:#fff4f4;color:var(--danger);border-color:#f3c9c9;}
 .video-acts button:disabled{opacity:.35;cursor:not-allowed;}
 
+/* 좌우반전 · 확대 */
+.video-fx{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-2);display:flex;flex-direction:column;gap:6px;}
+.fx-mirror{
+  width:100%;border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;
+  font-family:inherit;font-size:11.5px;font-weight:700;color:var(--ink-2);padding:5px 4px;min-height:30px;
+}
+.fx-mirror:hover{background:#f7f9fc;}
+.fx-mirror.on{background:var(--blue-50);border-color:var(--blue-100);color:var(--blue-700);}
+.fx-zoom{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:var(--ink-3);}
+.fx-zoom-lab{white-space:nowrap;}
+.fx-zoom b{color:var(--blue-600);font-variant-numeric:tabular-nums;min-width:28px;text-align:right;}
+.fx-zoom input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:transparent;cursor:pointer;margin:0;}
+.fx-zoom input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:#e3e8f0;}
+.fx-zoom input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--blue);margin-top:-5px;box-shadow:0 1px 3px rgba(15,23,42,.16);}
+.fx-zoom input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:#e3e8f0;}
+.fx-zoom input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--blue);}
+.fx-tag{position:absolute;top:6px;right:6px;background:rgba(37,99,235,.92);color:#fff;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;letter-spacing:.02em;}
+.video-card.has-fx{border-color:#cddcf7;box-shadow:0 0 0 1px rgba(37,99,235,.07);}
+.fx-batch{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;
+  padding:10px 12px;border:1px dashed #d7dfeb;border-radius:10px;background:#fbfcff;
+}
+.fx-batch-lab{font-size:12.5px;font-weight:700;color:var(--ink-3);}
+.fx-batch .btn.small{background:#fff;}
+.fx-batch #allMirrorBtn.on{background:var(--blue-50);border-color:var(--blue-100);color:var(--blue-700);}
+.fx-now{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+.fx-now .fx-mirror{width:auto;flex:1 1 120px;font-size:13px;min-height:36px;border-radius:9px;}
+.fx-now .btn{flex:0 0 auto;}
+.fx-now .fx-mirror.on{background:var(--blue);border-color:var(--blue);color:#fff;}
+.fx-now .fx-mirror.on:hover{background:var(--blue-600);border-color:var(--blue-600);}
+
 /* ---------- 컷 목록 ---------- */
 .cut-list{display:flex;flex-direction:column;gap:8px;}
 .cut-row{

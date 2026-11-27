@@ -7,7 +7,7 @@
 <title>🎬 쇼핑 쇼츠 스튜디오</title>
 <meta name="description" content="샤오홍슈·도우인 검색어부터 대본·목소리·자막까지, 브라우저 안에서 바로 만드는 9:16 쇼핑 쇼츠 제작 도구">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -100,9 +100,18 @@
           <h3>넣은 영상 <span class="count" id="videoCount">0개</span></h3>
           <button class="btn small" id="assignBtn">컷에 영상 자동 배분</button>
         </div>
+        <div class="fx-batch" id="fxBatch" hidden>
+          <button class="btn small" id="allMirrorBtn">↔️ 전체 좌우반전</button>
+          <div class="row tight wrap">
+            <span class="fx-batch-lab">🔍 전체 확대</span>
+            <button class="btn small fx-q" data-zoom="1">전체 100%</button>
+            <button class="btn small fx-q" data-zoom="1.2">전체 120%</button>
+            <button class="btn small fx-q" data-zoom="1.4">전체 140%</button>
+          </div>
+        </div>
         <div class="video-list" id="videoList"></div>
         <div class="empty" id="videoEmpty">아직 넣은 영상이 없어요.</div>
-        <p class="hint">‹ › 로 순서를 바꾸면 아래 '영상 N' 번호가 함께 바뀝니다.</p>
+        <p class="hint">‹ › 로 순서를 바꾸면 아래 '영상 N' 번호가 함께 바뀝니다. <b>좌우반전</b>·<b>확대</b>는 영상마다 따로 맞출 수 있고, 같은 영상을 쓰는 컷은 함께 바뀝니다.</p>
       </div>
 
       <div class="panel-nav">
@@ -210,6 +219,29 @@
 
         <div class="studio-right">
           <div class="card">
+            <div class="card-head">
+              <h3>🎞️ 영상 화면</h3>
+              <span class="hint" id="fxCutLabel">컷 없음</span>
+            </div>
+            <div class="fx-now">
+              <button class="btn small fx-mirror" id="fxMirrorBtn" aria-pressed="false">↔️ 좌우반전</button>
+              <button class="btn small ghost" id="fxResetBtn">100%로 되돌리기</button>
+            </div>
+            <label class="field">
+              <span class="field-label">확대 <b id="fxZoomVal">100%</b></span>
+              <input type="range" id="fxZoomRange" min="100" max="200" step="5" value="100" class="range">
+            </label>
+            <div class="switch-row">
+              <label class="switch">
+                <input type="checkbox" id="safeGuide">
+                <span class="switch-ui"></span>
+                <span class="switch-text">가장자리 안전선 보기</span>
+              </label>
+            </div>
+            <p class="hint" id="fxNote">확대하면 가장자리가 잘려요. 워터마크·자막이 잘리지 않는지 보면서 맞춰 주세요.</p>
+          </div>
+
+          <div class="card">
             <div class="card-head"><h3>자막</h3></div>
             <div class="grid-2">
               <label class="field">
@@ -312,6 +344,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="video-stage" id="videoStage" aria-hidden="true"></div>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
