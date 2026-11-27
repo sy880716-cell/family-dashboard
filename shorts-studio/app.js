@@ -520,13 +520,57 @@ function readZoom(v) {
   return clamp(Number(v && v.zoom) || ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX);
 }
 
+function fxTagText(v) {
+  const z = Math.round(readZoom(v) * 100);
+  return [v.mirror ? '↔️' : '', z !== 100 ? z + '%' : ''].filter(Boolean).join(' ');
+}
+
+/* 목록을 다시 그리지 않고 그 카드만 고쳐 쓴다 (슬라이더 조작 중 포커스·드래그 유지) */
+function updateVideoCard(v) {
+  if (!v) return;
+  const card = document.querySelector(`#videoList [data-id="${v.id}"]`);
+  if (!card) { renderVideoList(); return; }
+  const thumbBox = card.querySelector('.video-thumb');
+  const img = card.querySelector('.video-thumb img');
+  if (img && v.thumb && img.getAttribute('src') !== v.thumb) img.src = v.thumb;
+
+  const tag = fxTagText(v);
+  let tagEl = card.querySelector('.fx-tag');
+  if (tag) {
+    if (!tagEl && thumbBox) {
+      tagEl = document.createElement('span');
+      tagEl.className = 'fx-tag';
+      thumbBox.appendChild(tagEl);
+    }
+    if (tagEl) tagEl.textContent = tag;
+    card.classList.add('has-fx');
+  } else {
+    if (tagEl) tagEl.remove();
+    card.classList.remove('has-fx');
+  }
+
+  const mb = card.querySelector('[data-act="mirror"]');
+  if (mb) {
+    mb.classList.toggle('on', !!v.mirror);
+    mb.setAttribute('aria-pressed', v.mirror ? 'true' : 'false');
+  }
+  const z = Math.round(readZoom(v) * 100);
+  const range = card.querySelector('[data-act="zoom"]');
+  if (range && document.activeElement !== range) range.value = String(z);
+  const b = card.querySelector('.fx-zoom b');
+  if (b) b.textContent = z + '%';
+
+  const am = $('#allMirrorBtn');
+  if (am) am.classList.toggle('on', state.videos.length > 0 && state.videos.every(x => x.mirror));
+}
+
 async function refreshThumb(v) {
   if (v && !player.playing && !player.exporting && v.el.readyState >= 2 && v.el.videoWidth) {
     const keep = v.el.currentTime;
     v.thumb = await makeThumb(v.el, v.mirror, v.zoom);
     try { v.el.currentTime = keep; } catch (e) { /* ignore */ }
   }
-  renderVideoList();
+  updateVideoCard(v);
   renderTimeline();
   syncTransformUI();
   if (state.step !== 4) return;
@@ -540,8 +584,8 @@ async function refreshAllThumbs() {
     const keep = v.el.currentTime;
     v.thumb = await makeThumb(v.el, v.mirror, v.zoom);
     try { v.el.currentTime = keep; } catch (e) { /* ignore */ }
+    updateVideoCard(v);
   }
-  renderVideoList();
   renderTimeline();
   syncTransformUI();
   if (state.step !== 4) return;
@@ -1666,8 +1710,7 @@ function bindEvents() {
     const v = card && videoById(card.dataset.id);
     if (!v) return;
     v.zoom = clamp(Number(el.value) / 100, ZOOM_MIN, ZOOM_MAX);
-    const b = el.parentElement && el.parentElement.querySelector('b');
-    if (b) b.textContent = Math.round(v.zoom * 100) + '%';
+    updateVideoCard(v);
   });
   $('#videoList').addEventListener('change', (e) => {
     const el = e.target.closest('[data-act="zoom"]');
