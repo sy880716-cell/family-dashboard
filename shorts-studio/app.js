@@ -80,6 +80,9 @@ async function copyText(text) {
 const state = {
   step: 1,
   product: '',
+  find: '',
+  xhs: '',
+  insta: '',
   keywords: [],
   kwSource: '',
   videos: [],
@@ -111,6 +114,7 @@ function saveSettings() {
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         step: state.step, product: state.product, script: state.script,
+        find: state.find, xhs: state.xhs, insta: state.insta,
         speed: state.speed, audioMode: state.audioMode, subStyle: state.subStyle,
         subPos: state.subPos, subSize: state.subSize, banner: state.banner,
         bannerText: state.bannerText, safeGuide: state.safeGuide, exported: state.exported, fmt: recFormat,
@@ -124,6 +128,9 @@ function loadSettings() {
   try { s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || typeof s !== 'object') return;
   if (typeof s.product === 'string') state.product = s.product;
+  if (typeof s.find === 'string') state.find = s.find;
+  if (typeof s.xhs === 'string') state.xhs = s.xhs;
+  if (typeof s.insta === 'string') state.insta = s.insta;
   if (typeof s.script === 'string') state.script = s.script;
   if (typeof s.speed === 'number') state.speed = clamp(s.speed, 1, 1.5);
   if (['narration', 'original', 'none'].includes(s.audioMode)) state.audioMode = s.audioMode;
@@ -135,7 +142,7 @@ function loadSettings() {
   if (typeof s.safeGuide === 'boolean') state.safeGuide = s.safeGuide;
   if (typeof s.exported === 'boolean') state.exported = s.exported;
   if (['auto', 'mp4', 'webm'].includes(s.fmt)) recFormat = s.fmt;
-  if (typeof s.step === 'number' && s.step >= 1 && s.step <= 4) state.step = s.step;
+  if (typeof s.step === 'number' && s.step >= 1 && s.step <= 6) state.step = s.step;
 }
 
 /* ---------------- 단계 이동 ---------------- */
@@ -148,7 +155,16 @@ function goTo(n, opts = {}) {
   });
   updateTicks();
   if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (n === 4) { refreshPreview(60); syncTransformUI(); }
+  if (n === 6) { refreshPreview(60); syncTransformUI(); }
+  if (n === 1 || n === 2) {
+    if (n === 2 && !xhsWord() && state.product) {
+      const v = state.keywords[0] || state.product;
+      state.xhs = v;
+      if ($('#xhsInput')) $('#xhsInput').value = v;
+    }
+    renderXhsChips();
+    syncFinderLinks();
+  }
   saveSettings();
 }
 
@@ -156,7 +172,7 @@ let previewTimer = 0;
 function refreshPreview(delay = 80) {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => {
-    if (state.step !== 4 || player.playing || player.exporting) return;
+    if (state.step !== 6 || player.playing || player.exporting) return;
     const total = timelineTotal();
     player.t = clamp(player.t, 0, total);
     seekTo(player.t);
@@ -165,15 +181,136 @@ function refreshPreview(delay = 80) {
 
 function updateTicks() {
   const done = {
-    1: state.keywords.length > 0,
-    2: state.videos.length > 0,
-    3: state.cuts.length > 0,
-    4: state.exported,
+    1: !!state.product,
+    2: !!(state.xhs || state.keywords.length),
+    3: state.keywords.length > 0,
+    4: state.videos.length > 0,
+    5: state.cuts.length > 0,
+    6: state.exported,
   };
   $$('.step').forEach(b => {
     const n = Number(b.dataset.step);
     b.classList.toggle('done', !!done[n] && n !== state.step);
   });
+}
+
+/* ==========================================================
+   1. 상품 찾기 · 2. 영상 찾기  (바깥 사이트는 새 창으로 열기)
+   ========================================================== */
+const LINKS = {
+  datalab: 'https://datalab.naver.com/shoppingInsight/sCategory.naver',
+  naverShop: 'https://search.shopping.naver.com/',
+  dlbunny: 'https://dlbunny.com/ko/xhs',
+  sssinsta: 'https://sssinstagram.com/ko',
+  xhs: 'https://www.xiaohongshu.com/explore',
+  douyin: 'https://www.douyin.com/',
+  instaExplore: 'https://www.instagram.com/explore/',
+};
+
+/* 네이버 데이터랩 쇼핑인사이트 분야 — X-Frame-Options: DENY 라 화면 안에 넣을 수 없어
+   분야 이름을 알려 주고 새 창으로 열어 드린다. (cid 는 데이터랩 내부 분야 코드) */
+const DATALAB_CATS = [
+  { name: '생활/건강', sub: '주방·욕실·청소', cid: '50000008' },
+  { name: '디지털/가전', sub: '가전·모바일', cid: '50000003' },
+  { name: '패션잡화', sub: '가방·신발', cid: '50000001' },
+  { name: '화장품/미용', sub: '스킨·메이크업', cid: '50000002' },
+  { name: '식품', sub: '', cid: '50000006' },
+  { name: '출산/육아', sub: '', cid: '50000005' },
+  { name: '스포츠/레저', sub: '', cid: '50000007' },
+  { name: '가구/인테리어', sub: '', cid: '50000004' },
+  { name: '패션의류', sub: '', cid: '50000000' },
+  { name: '여가/생활편의', sub: '', cid: '50000009' },
+];
+
+const FIND_WORDS = ['대용량 텀블러', '접이식 캠핑 의자', '유아 식판', '주방 수납', '무선 청소기', '고데기', '반려동물 방석'];
+
+const tagOf = (q) => String(q || '').replace(/[\s#]+/g, '');
+const instaTagUrl = (q) => `https://www.instagram.com/explore/tags/${encodeURIComponent(tagOf(q))}/`;
+const instaKeywordUrl = (q) => q ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(q)}` : LINKS.instaExplore;
+const xhsSearchUrl = (q) => q ? `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(q)}&source=web_explore_feed` : LINKS.xhs;
+const douyinSearchUrl = (q) => q ? `https://www.douyin.com/search/${encodeURIComponent(q)}` : LINKS.douyin;
+const naverShopUrl = (q) => q ? `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}` : LINKS.naverShop;
+
+const valOf = (sel) => { const el = $(sel); return el ? String(el.value || '').trim() : ''; };
+const findWord = () => valOf('#findProductInput');
+const instaWord = () => valOf('#instaInput');
+const xhsWord = () => valOf('#xhsInput');
+
+function syncFinderLinks() {
+  const fq = findWord() || state.product;
+  const iq = instaWord() || fq;
+  const xq = xhsWord() || state.product;
+
+  const tag = $('#instaTagLink');
+  if (tag) tag.href = iq ? instaTagUrl(iq) : LINKS.instaExplore;
+  const explore = $('#instaExploreLink');
+  if (explore) explore.href = instaKeywordUrl(iq);
+  const preview = $('#instaTagPreview');
+  if (preview) preview.textContent = iq ? `#${tagOf(iq)}` : '';
+  const shop = $('#naverShopLink');
+  if (shop) shop.href = naverShopUrl(fq);
+  const findState = $('#findState');
+  if (findState) findState.textContent = state.product ? `정한 상품: ${state.product}` : '';
+
+  const xhs = $('#xhsLink');
+  if (xhs) xhs.href = xhsSearchUrl(xq);
+  const dy = $('#douyinLink');
+  if (dy) dy.href = douyinSearchUrl(xq);
+  const xhsHint = $('#xhsHint');
+  if (xhsHint) xhsHint.textContent = xq ? `‘${xq}’로 검색` : '';
+}
+
+function renderFinderChips() {
+  const find = $('#findChips');
+  if (find) find.innerHTML = FIND_WORDS.map(w => `<button class="chip" data-find="${esc(w)}">${esc(w)}</button>`).join('');
+
+  const cats = $('#datalabCats');
+  if (cats) cats.innerHTML = DATALAB_CATS.map(c =>
+    `<button class="chip" data-cat="${esc(c.name)}" title="데이터랩에서 ‘${esc(c.name)}’ 분야를 고르세요">${esc(c.name)}${c.sub ? ` <small>${esc(c.sub)}</small>` : ''}</button>`
+  ).join('');
+}
+
+function renderXhsChips() {
+  const box = $('#xhsChips');
+  if (!box) return;
+  const list = [];
+  [...state.keywords, state.product].forEach(t => {
+    const v = String(t || '').trim();
+    if (v && !list.includes(v)) list.push(v);
+  });
+  box.innerHTML = list.slice(0, 12).map(t => `<button class="chip" data-xhs="${esc(t)}">${esc(t)}</button>`).join('');
+  box.hidden = !list.length;
+}
+
+/* 상품명 확정 — 2단계·3단계 검색어를 한 번에 맞춘다 */
+function setProduct(raw, opts = {}) {
+  const v = String(raw || '').trim();
+  if (!v) {
+    toast('상품명을 먼저 넣어 주세요.');
+    if ($('#findProductInput')) $('#findProductInput').focus();
+    return false;
+  }
+  state.product = v;
+  state.find = v;
+  if ($('#findProductInput')) $('#findProductInput').value = v;
+  if ($('#productInput')) $('#productInput').value = v;
+  if ($('#instaInput')) $('#instaInput').value = v;
+
+  if (opts.build !== false) {
+    state.keywords = buildKeywords(v);
+    state.kwSource = '내장 사전';
+    renderKeywords();
+  }
+
+  const nextXhs = state.keywords[0] || v;
+  state.xhs = nextXhs;
+  if ($('#xhsInput')) $('#xhsInput').value = nextXhs;
+
+  renderXhsChips();
+  syncFinderLinks();
+  updateTicks();
+  saveSettings();
+  return true;
 }
 
 /* ==========================================================
@@ -289,12 +426,7 @@ function renderKeywords() {
 function runBuiltinKeywords() {
   const q = $('#productInput').value.trim();
   if (!q) { toast('상품명을 먼저 넣어 주세요.'); $('#productInput').focus(); return; }
-  state.product = q;
-  state.keywords = buildKeywords(q);
-  state.kwSource = '내장 사전';
-  renderKeywords();
-  updateTicks();
-  saveSettings();
+  setProduct(q);
 }
 
 /* ---- Gemini (선택) ---- */
@@ -353,7 +485,9 @@ async function aiKeywords() {
     state.keywords = merged.slice(0, 10);
     state.kwSource = 'Gemini + 내장 사전';
     renderKeywords();
+    renderXhsChips();
     updateTicks();
+    saveSettings();
     toast('AI 검색어를 더했어요.');
   } catch (e) {
     console.error(e);
@@ -573,7 +707,7 @@ async function refreshThumb(v) {
   updateVideoCard(v);
   renderTimeline();
   syncTransformUI();
-  if (state.step !== 4) return;
+  if (state.step !== 6) return;
   if (player.playing || player.exporting) drawFrame(); else seekTo(player.t);
 }
 
@@ -588,7 +722,7 @@ async function refreshAllThumbs() {
   }
   renderTimeline();
   syncTransformUI();
-  if (state.step !== 4) return;
+  if (state.step !== 6) return;
   if (player.playing || player.exporting) drawFrame(); else seekTo(player.t);
 }
 
@@ -1554,11 +1688,11 @@ function setExportBusy(busy) {
 
 async function beginExport() {
   if (player.exporting || player.playing) return;
-  if (!state.cuts.length) { toast('대본을 먼저 넣어 주세요.'); goTo(3); return; }
-  if (!state.videos.length) { toast('영상을 먼저 넣어 주세요.'); goTo(2); return; }
+  if (!state.cuts.length) { toast('대본을 먼저 넣어 주세요.'); goTo(5); return; }
+  if (!state.videos.length) { toast('영상을 먼저 넣어 주세요.'); goTo(4); return; }
   if (!pickMime()) { toast('이 브라우저는 녹화를 지원하지 않아요.'); return; }
 
-  if (state.step !== 4) goTo(4, { keepScroll: true });
+  if (state.step !== 6) goTo(6, { keepScroll: true });
 
   recQueue = buildQueue();
   recAttempt = 0;
@@ -1641,6 +1775,58 @@ function bindEvents() {
   // 단계
   $$('.step').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.step))));
   $$('[data-goto]').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.goto))));
+
+  // 1단계 상품 찾기 · 2단계 영상 찾기
+  renderFinderChips();
+  $('#findChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-find]');
+    if (!b) return;
+    if (setProduct(b.dataset.find)) toast(`‘${b.dataset.find}’로 정했어요. 2단계 검색어까지 채워 뒀습니다.`);
+  });
+  $('#findSaveBtn').addEventListener('click', () => {
+    if (setProduct(findWord())) toast(`‘${state.product}’로 정했어요. 2단계 검색어까지 채워 뒀습니다.`);
+  });
+  $('#findProductInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (setProduct(findWord())) toast(`‘${state.product}’로 정했어요.`);
+  });
+  $('#findProductInput').addEventListener('input', () => { state.find = findWord(); syncFinderLinks(); saveSettings(); });
+  $('#instaInput').addEventListener('input', () => { state.insta = instaWord(); syncFinderLinks(); saveSettings(); });
+  $('#instaInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    syncFinderLinks();
+    window.open($('#instaTagLink').href, '_blank', 'noopener');
+  });
+  $('#xhsInput').addEventListener('input', () => { state.xhs = xhsWord(); syncFinderLinks(); saveSettings(); });
+  $('#xhsInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    syncFinderLinks();
+    window.open($('#xhsLink').href, '_blank', 'noopener');
+  });
+  $('#datalabCats').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    window.open(LINKS.datalab, '_blank', 'noopener');
+    toast(`열린 데이터랩에서 ‘${b.dataset.cat}’ 분야를 고르고 ‘조회하기’를 누르면 인기검색어 TOP 500이 나와요.`);
+  });
+  $('#xhsChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-xhs]');
+    if (!b) return;
+    $('#xhsInput').value = b.dataset.xhs;
+    state.xhs = b.dataset.xhs;
+    syncFinderLinks();
+    saveSettings();
+    toast(`검색어를 넣었어요: ${b.dataset.xhs}`);
+  });
+  $('#xhsCopyBtn').addEventListener('click', async () => {
+    const v = xhsWord() || state.product;
+    if (!v) { toast('검색어를 먼저 넣어 주세요.'); return; }
+    const ok = await copyText(v);
+    toast(ok ? '복사했어요: ' + v : '복사가 안 됐어요. 길게 눌러 복사해 주세요.');
+  });
 
   // 상품 칩
   const chipWords = ['대용량 텀블러', '접이식 캠핑 의자', '유아 식판', '주방 수납', '무선 청소기', '고데기', '반려동물 방석'];
@@ -1788,7 +1974,7 @@ function bindEvents() {
       saveSettings();
     }
     if (act.dataset.act === 'seek') {
-      goTo(4, { keepScroll: true });
+      goTo(6, { keepScroll: true });
       seekTo(cutStartAt(idx));
     }
   });
@@ -1885,7 +2071,7 @@ function bindEvents() {
     if (e.code === 'Space') {
       const tag = (e.target.tagName || '').toLowerCase();
       if (['input', 'textarea', 'select', 'button', 'a'].includes(tag)) return;
-      if (state.step !== 4) return;
+      if (state.step !== 6) return;
       e.preventDefault();
       player.playing ? stopPlayback() : startPlayback({});
     }
@@ -1919,6 +2105,9 @@ function bindEvents() {
    초기화
    ========================================================== */
 function applyStateToUI() {
+  $('#findProductInput').value = state.find || state.product || '';
+  $('#instaInput').value = state.insta || '';
+  $('#xhsInput').value = state.xhs || '';
   $('#productInput').value = state.product || '';
   $('#scriptInput').value = state.script || '';
   $('#fmtSelect').value = recFormat;
@@ -1933,6 +2122,8 @@ function applyStateToUI() {
   $('#bannerText').value = state.bannerText;
   $('#safeGuide').checked = !!state.safeGuide;
   if (state.keywords.length) renderKeywords();
+  renderXhsChips();
+  syncFinderLinks();
   renderAudio();
 }
 
