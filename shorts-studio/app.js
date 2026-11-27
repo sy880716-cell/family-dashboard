@@ -144,7 +144,19 @@ function goTo(n, opts = {}) {
   });
   updateTicks();
   if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (n === 4) refreshPreview(60);
   saveSettings();
+}
+
+let previewTimer = 0;
+function refreshPreview(delay = 80) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    if (state.step !== 4 || player.playing || player.exporting) return;
+    const total = timelineTotal();
+    player.t = clamp(player.t, 0, total);
+    seekTo(player.t);
+  }, delay);
 }
 
 function updateTicks() {
@@ -535,11 +547,13 @@ function splitScript(text, preserve = true) {
     }
     return { id: nextId('c'), text: t, videoId: vid, start: 0, dur: defaultDur(t) };
   });
+  state.cuts.forEach(c => { if (c.videoId) usedVideos.add(c.videoId); });
   renderCuts();
   renderTimeline();
   updateFit();
   updateTicks();
   saveSettings();
+  refreshPreview();
 }
 
 function onScriptInput() {
@@ -1051,12 +1065,12 @@ function loop() {
 }
 
 async function startPlayback({ fromStart = false, exporting = false } = {}) {
-  if (player.playing || player.exporting) return;
-  if (!state.cuts.length) { toast('대본을 먼저 넣어 주세요.'); return; }
-  if (!state.videos.length) { toast('영상을 먼저 넣어 주세요.'); return; }
+  if (player.playing) return false;
+  if (!state.cuts.length) { toast('대본을 먼저 넣어 주세요.'); return false; }
+  if (!state.videos.length) { toast('영상을 먼저 넣어 주세요.'); return false; }
 
   const total = timelineTotal();
-  if (total < 0.3) { toast('컷 길이 합계가 너무 짧아요.'); return; }
+  if (total < 0.3) { toast('컷 길이 합계가 너무 짧아요.'); return false; }
 
   let t = fromStart ? 0 : player.t;
   if (t >= total - 0.02) t = 0;
@@ -1091,6 +1105,7 @@ async function startPlayback({ fromStart = false, exporting = false } = {}) {
 
   if (player.raf) cancelAnimationFrame(player.raf);
   player.raf = requestAnimationFrame(loop);
+  return true;
 }
 
 function finishPlayback() {
@@ -1303,7 +1318,7 @@ function setExportBusy(busy) {
 }
 
 async function beginExport() {
-  if (player.exporting) return;
+  if (player.exporting || player.playing) return;
   if (!state.cuts.length) { toast('대본을 먼저 넣어 주세요.'); goTo(3); return; }
   if (!state.videos.length) { toast('영상을 먼저 넣어 주세요.'); goTo(2); return; }
   if (!pickMime()) { toast('이 브라우저는 녹화를 지원하지 않아요.'); return; }
@@ -1311,19 +1326,23 @@ async function beginExport() {
   if (state.step !== 4) goTo(4, { keepScroll: true });
 
   setExportBusy(true);
-  player.exporting = true;
 
   // 화면 잠금 방지
   let wakeLock = null;
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ }
 
+  let started = false;
   try {
-    await startPlayback({ fromStart: true, exporting: true });
+    started = await startPlayback({ fromStart: true, exporting: true });
   } catch (e) {
     console.error(e);
+    toast('녹화를 시작하지 못했어요: ' + (e.message || e));
+  }
+  if (!started) {
     player.exporting = false;
     setExportBusy(false);
-    toast('녹화를 시작하지 못했어요: ' + (e.message || e));
+    if (wakeLock) { try { wakeLock.release(); } catch (e) { /* ignore */ } }
+    return;
   }
 
   // 녹화가 끝나면 lock 해제
