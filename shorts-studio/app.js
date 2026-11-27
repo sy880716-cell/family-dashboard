@@ -76,6 +76,36 @@ async function copyText(text) {
   }
 }
 
+/* 클릭한 그 순간에 끝나야 하는 복사 — 새 탭이 열리기 전에 동기 방식으로 먼저 시도한다 */
+function copyTextNow(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) { /* ignore */ }
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+
+const MOBILE_COPY_MSG = (w) => `검색어 ‘${w}’ 복사됨! 모바일에서는 rednote 첫 화면이나 데스크톱 보기에서 붙여넣어 검색하세요.`;
+
+/* 모바일 샤오홍슈 검색 — 검색어를 복사해 주고 첫 화면으로 보낸다 */
+function copySearchWordForMobile(word) {
+  const w = String(word || '').trim();
+  if (!w) { toast('검색어를 넣으면 자동으로 복사돼요. rednote 첫 화면에서 붙여넣어 검색해 보세요.'); return; }
+  if (copyTextNow(w)) { toast(MOBILE_COPY_MSG(w)); return; }
+  copyText(w).then(ok => toast(ok
+    ? MOBILE_COPY_MSG(w)
+    : `복사가 안 됐어요. ‘${w}’를 길게 눌러 직접 복사해 주세요.`));
+}
+
 /* ---------------- 상태 ---------------- */
 const state = {
   step: 1,
@@ -241,6 +271,21 @@ const tagOf = (q) => String(q || '').replace(/[\s#]+/g, '');
 const instaTagUrl = (q) => `https://www.instagram.com/explore/tags/${encodeURIComponent(tagOf(q))}/`;
 const instaKeywordUrl = (q) => q ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(q)}` : LINKS.instaExplore;
 const xhsSearchUrl = (q) => q ? `https://www.rednote.com/search_result?keyword=${encodeURIComponent(q)}&source=web_explore_feed` : LINKS.xhs;
+
+/* rednote(샤오홍슈)는 모바일 브라우저에서 검색 직행 주소를 404("你访问的页面不见了")로 막아 둔다.
+   그래서 모바일에서는 검색어를 복사해 주고 첫 화면만 열어 준다. (PC는 기존처럼 검색 직행) */
+const REDNOTE_HOME = 'https://www.rednote.com/';
+function isMobileDevice() {
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|IEMobile|Windows Phone|Mobile Safari/i.test(ua)) return true;
+  if ((navigator.maxTouchPoints || 0) > 1 && /Macintosh/i.test(ua)) return true; // iPadOS 13+는 Mac으로 보임
+  try {
+    if (window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 900) return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
+const xhsOpenUrl = (q) => (isMobileDevice() ? REDNOTE_HOME : xhsSearchUrl(q));
+
 const douyinSearchUrl = (q) => q ? `https://www.douyin.com/search/${encodeURIComponent(q)}` : LINKS.douyin;
 const naverShopUrl = (q) => q ? `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}` : LINKS.naverShop;
 
@@ -266,11 +311,13 @@ function syncFinderLinks() {
   if (findState) findState.textContent = state.product ? `정한 상품: ${state.product}` : '';
 
   const xhs = $('#xhsLink');
-  if (xhs) xhs.href = xhsSearchUrl(xq);
+  if (xhs) xhs.href = xhsOpenUrl(xq);
   const dy = $('#douyinLink');
   if (dy) dy.href = douyinSearchUrl(xq);
   const xhsHint = $('#xhsHint');
   if (xhsHint) xhsHint.textContent = xq ? `‘${xq}’로 검색` : '';
+  const mobileHint = $('#xhsMobileHint');
+  if (mobileHint) mobileHint.hidden = !isMobileDevice();
 }
 
 function renderFinderChips() {
@@ -430,7 +477,7 @@ function renderKeywords() {
       </div>
       <div class="kw-actions">
         <button class="btn small" data-copy="${esc(t)}">📋 복사</button>
-        <a class="btn small" href="https://www.rednote.com/search_result?keyword=${encodeURIComponent(t)}&source=web_explore_feed" target="_blank" rel="noopener">小红书</a>
+        <a class="btn small" data-xhs-open="${esc(t)}" href="${esc(xhsOpenUrl(t))}" target="_blank" rel="noopener">小红书</a>
         <a class="btn small" href="https://www.douyin.com/search/${encodeURIComponent(t)}" target="_blank" rel="noopener">抖音</a>
       </div>
     </div>`).join('');
@@ -1832,6 +1879,19 @@ function bindEvents() {
     syncFinderLinks();
     saveSettings();
     toast(`검색어를 넣었어요: ${b.dataset.xhs}`);
+  });
+  // 모바일: rednote가 검색 직행 주소를 404로 막아 두어, 검색어만 복사하고 첫 화면으로 보낸다
+  $('#xhsLink').addEventListener('click', () => {
+    if (!isMobileDevice()) return;
+    $('#xhsLink').href = REDNOTE_HOME;
+    copySearchWordForMobile(xhsWord() || state.product);
+  });
+  // 2단계 추천 검색어의 小红书 칩도 모바일에서는 같은 방식
+  $('#kwList').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-xhs-open]');
+    if (!a || !isMobileDevice()) return;
+    a.href = REDNOTE_HOME;
+    copySearchWordForMobile(a.dataset.xhsOpen);
   });
   $('#xhsCopyBtn').addEventListener('click', async () => {
     const v = xhsWord() || state.product;

@@ -7,7 +7,7 @@
 <title>🎬 쇼핑 쇼츠 스튜디오</title>
 <meta name="description" content="상품 찾기부터 샤오홍슈·도우인 영상 찾기, 대본·목소리·자막까지, 브라우저 안에서 바로 만드는 9:16 쇼핑 쇼츠 제작 도구">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -177,6 +177,7 @@
           <button class="btn" id="xhsCopyBtn">📋 검색어 복사</button>
         </div>
         <p class="hint">2단계에서 만든 중국어 검색어(그리고 1단계 상품명)를 누르면 검색창에 바로 들어가요. 샤오홍슈(rednote) 검색은 <b>로그인해야 결과가 보여서</b>, 처음 한 번은 위 <b>🔑 샤오홍슈 로그인하기</b>로 로그인해 두세요.</p>
+        <p class="hint" id="xhsMobileHint" hidden>모바일에서는 rednote가 검색 직행 주소를 막아 둬서, 누르면 검색어가 자동 복사되고 첫 화면이 열립니다. (Safari '데스크톱 웹 사이트 요청'을 켜면 바로 검색돼요)</p>
       </div>
 
       <div class="card">
@@ -467,6 +468,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="video-stage" id="videoStage" aria-hidden="true"></div>
 
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
