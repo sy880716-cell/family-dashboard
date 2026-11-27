@@ -215,7 +215,7 @@ const LINKS = {
   naverShop: 'https://search.shopping.naver.com/',
   dlbunny: 'https://dlbunny.com/ko/xhs',
   sssinsta: 'https://sssinstagram.com/ko',
-  xhs: 'https://www.xiaohongshu.com/explore',
+  xhs: 'https://www.rednote.com/explore',
   douyin: 'https://www.douyin.com/',
   instaExplore: 'https://www.instagram.com/explore/',
 };
@@ -240,7 +240,7 @@ const FIND_WORDS = ['대용량 텀블러', '접이식 캠핑 의자', '유아 �
 const tagOf = (q) => String(q || '').replace(/[\s#]+/g, '');
 const instaTagUrl = (q) => `https://www.instagram.com/explore/tags/${encodeURIComponent(tagOf(q))}/`;
 const instaKeywordUrl = (q) => q ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(q)}` : LINKS.instaExplore;
-const xhsSearchUrl = (q) => q ? `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(q)}&source=web_explore_feed` : LINKS.xhs;
+const xhsSearchUrl = (q) => q ? `https://www.rednote.com/search_result?keyword=${encodeURIComponent(q)}&source=web_explore_feed` : LINKS.xhs;
 const douyinSearchUrl = (q) => q ? `https://www.douyin.com/search/${encodeURIComponent(q)}` : LINKS.douyin;
 const naverShopUrl = (q) => q ? `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}` : LINKS.naverShop;
 
@@ -430,7 +430,7 @@ function renderKeywords() {
       </div>
       <div class="kw-actions">
         <button class="btn small" data-copy="${esc(t)}">📋 복사</button>
-        <a class="btn small" href="https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(t)}&source=web_explore_feed" target="_blank" rel="noopener">小红书</a>
+        <a class="btn small" href="https://www.rednote.com/search_result?keyword=${encodeURIComponent(t)}&source=web_explore_feed" target="_blank" rel="noopener">小红书</a>
         <a class="btn small" href="https://www.douyin.com/search/${encodeURIComponent(t)}" target="_blank" rel="noopener">抖音</a>
       </div>
     </div>`).join('');
