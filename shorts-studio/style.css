@@ -40,6 +40,7 @@ a{color:var(--blue-600);}
 .hint{color:var(--ink-3);font-size:13px;line-height:1.55;margin:8px 0 0;}
 .hint b{color:var(--ink-2);}
 .hidden{display:none !important;}
+[hidden]{display:none !important;}
 
 /* ---------- 상단 바 ---------- */
 .topbar{
