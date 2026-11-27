@@ -28,12 +28,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
 
 let toastTimer = 0;
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 function stamp() {
@@ -96,26 +96,26 @@ function copyTextNow(text) {
 
 const MOBILE_COPY_MSG = (w) => `검색어 ‘${w}’ 복사됨! 모바일에서는 rednote 첫 화면이나 데스크톱 보기에서 붙여넣어 검색하세요.`;
 
-/* 모바일 샤오홍슈 검색 — 검색어를 복사해 주고 첫 화면으로 보낸다 */
+/* 모바일 샤오홍슈 — 검색어를 복사해 두고 앵커의 새 탭 이동으로 rednote 첫 화면을 연다.
+   클립보드는 비동기 API를 먼저 쓴다. 포커스를 건드리지 않아 새 탭 이동이 막히지 않는다. */
 function copySearchWordForMobile(word) {
   const w = String(word || '').trim();
-  if (!w) { toast('검색어를 넣으면 자동으로 복사돼요. rednote 첫 화면에서 붙여넣어 검색해 보세요.'); return; }
-  if (copyTextNow(w)) { toast(MOBILE_COPY_MSG(w)); return; }
-  copyText(w).then(ok => toast(ok
-    ? MOBILE_COPY_MSG(w)
-    : `복사가 안 됐어요. ‘${w}’를 길게 눌러 직접 복사해 주세요.`));
+  if (!w) { toast('검색어를 넣으면 자동으로 복사돼요. rednote 첫 화면에서 붙여넣어 검색해 보세요.', 5000); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(w).then(
+      () => toast(MOBILE_COPY_MSG(w), 6000),
+      () => copySearchWordFallback(w)
+    );
+    return;
+  }
+  copySearchWordFallback(w);
 }
 
-/* 복사하며 포커스가 옮겨 가도 첫 화면이 확실히 열리도록, 이동은 앵커 기본 동작에 맡기지 않고 직접 처리한다 */
-function openXhsHomeForMobile(word, ev) {
-  if (ev && ev.preventDefault) ev.preventDefault();
-  copySearchWordForMobile(word);
-  try {
-    const w = window.open(REDNOTE_HOME, '_blank');
-    if (w) { try { w.opener = null; } catch (e) { /* ignore */ } return; }
-  } catch (e) { /* ignore */ }
-  // 새 탭이 막혔을 때는 같은 창에서 연다 (도구 상태는 브라우저에 저장돼 있어 뒤로 가면 그대로예요)
-  try { window.location.href = REDNOTE_HOME; } catch (e) { /* ignore */ }
+function copySearchWordFallback(w) {
+  if (copyTextNow(w)) { toast(MOBILE_COPY_MSG(w), 6000); return; }
+  copyText(w).then(ok => toast(ok
+    ? MOBILE_COPY_MSG(w)
+    : `복사가 안 됐어요. ‘${w}’를 길게 눌러 직접 복사해 주세요.`, 6000));
 }
 
 /* ---------------- 상태 ---------------- */
@@ -1892,16 +1892,16 @@ function bindEvents() {
     saveSettings();
     toast(`검색어를 넣었어요: ${b.dataset.xhs}`);
   });
-  // 모바일: rednote가 검색 직행 주소를 404로 막아 두어, 검색어만 복사하고 첫 화면으로 보낸다
-  $('#xhsLink').addEventListener('click', (e) => {
+  // 모바일: rednote가 검색 직행 주소를 404로 막아 두어, 검색어만 복사하고 첫 화면(새 탭)으로 보낸다
+  $('#xhsLink').addEventListener('click', () => {
     if (!isMobileDevice()) return;
-    openXhsHomeForMobile(xhsWord() || state.product, e);
+    copySearchWordForMobile(xhsWord() || state.product);
   });
   // 2단계 추천 검색어의 小红书 칩도 모바일에서는 같은 방식
   $('#kwList').addEventListener('click', (e) => {
     const a = e.target.closest('[data-xhs-open]');
     if (!a || !isMobileDevice()) return;
-    openXhsHomeForMobile(a.dataset.xhsOpen, e);
+    copySearchWordForMobile(a.dataset.xhsOpen);
   });
   $('#xhsCopyBtn').addEventListener('click', async () => {
     const v = xhsWord() || state.product;
