@@ -2,7 +2,9 @@
 
 샤오홍슈(小红书)·도우인(抖音) 검색어 찾기부터 대본·목소리·자막 합치기까지, **브라우저 안에서** 끝내는 9:16 쇼핑 쇼츠 제작 도구입니다.
 
-**바로 쓰기 →** https://sy880716-cell.github.io/shopping-shorts-studio/
+**바로 쓰기 →** https://sy880716-cell.github.io/family-dashboard/shorts-studio/
+
+(static 파일만 있어야 해서 `family-dashboard` 저장소의 `shorts-studio/` 폴더에 올리고 GitHub Pages로 서비스합니다.)
 
 ## 이게 하는 일
 
