@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>🎬 쇼핑 쇼츠 스튜디오</title>
+<meta name="description" content="샤오홍슈·도우인 검색어부터 대본·목소리·자막까지, 브라우저 안에서 바로 만드는 9:16 쇼핑 쇼츠 제작 도구">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">🎬</span>
+    <span class="brand-text">쇼핑 쇼츠 스튜디오</span>
+  </div>
+  <div class="topbar-right">
+    <span class="badge ok" id="engineBadge"><i></i>합치기 엔진 준비됨</span>
+    <span class="badge" id="codecBadge"><i></i>녹화 확인 중…</span>
+    <button class="btn ghost icon" id="settingsBtn" aria-label="설정">⚙️ <span class="btn-label">설정</span></button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <aside class="sidebar" aria-label="단계">
+    <ol class="steplist" id="stepList">
+      <li><button class="step" data-step="1"><span class="num">1</span><span class="label">상품·해외 검색어</span><span class="tick" aria-hidden="true">✓</span></button></li>
+      <li><button class="step" data-step="2"><span class="num">2</span><span class="label">영상 넣기</span><span class="tick" aria-hidden="true">✓</span></button></li>
+      <li><button class="step" data-step="3"><span class="num">3</span><span class="label">대본·목소리</span><span class="tick" aria-hidden="true">✓</span></button></li>
+      <li><button class="step" data-step="4"><span class="num">4</span><span class="label">자막·영상 합치기</span><span class="tick" aria-hidden="true">✓</span></button></li>
+    </ol>
+    <div class="sidebar-foot">
+      <p>영상은 서버로 올라가지 않아요.<br>모든 처리는 이 브라우저 안에서만 이뤄집니다.</p>
+    </div>
+  </aside>
+
+  <div class="content">
+
+    <!-- ============ 1 ============ -->
+    <section class="panel" data-panel="1">
+      <div class="panel-head">
+        <h2>1. 상품·해외 검색어</h2>
+        <p>상품명을 넣으면 샤오홍슈(小红书)·도우인(抖音)에서 실제로 많이 쓰이는 중국어 검색어를 만들어 드려요.</p>
+      </div>
+
+      <div class="card">
+        <label class="field">
+          <span class="field-label">상품명 · 키워드</span>
+          <div class="row tight">
+            <input id="productInput" type="text" class="input" placeholder="예: 대용량 텀블러, 접이식 캠핑 의자, 유아 식판" autocomplete="off">
+            <button id="kwBtn" class="btn primary">검색어 만들기</button>
+          </div>
+        </label>
+        <div class="chips" id="productChips"></div>
+      </div>
+
+      <div class="card" id="kwResultCard" hidden>
+        <div class="card-head">
+          <h3>추천 검색어</h3>
+          <span class="hint" id="kwSource"></span>
+        </div>
+        <div class="kw-list" id="kwList"></div>
+        <p class="hint">💡 검색어를 누르면 복사돼요. <b>小红书</b>로 열면 중국 판매자들의 실제 영상을, <b>抖音</b>로 열면 짧은 영상 소스를 볼 수 있어요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>✨ AI 검색어 <span class="tag">선택</span></h3>
+        </div>
+        <p class="hint" id="aiHint">설정에서 Gemini API 키를 넣으면 AI가 상품에 맞는 검색어를 더 뽑아 줍니다. 키가 없어도 위 내장 사전으로 100% 동작해요.</p>
+        <button id="aiKwBtn" class="btn">✨ AI로 검색어 더 뽑기</button>
+      </div>
+
+      <div class="panel-nav"><button class="btn primary" data-goto="2">다음: 영상 넣기 →</button></div>
+    </section>
+
+    <!-- ============ 2 ============ -->
+    <section class="panel" data-panel="2" hidden>
+      <div class="panel-head">
+        <h2>2. 영상 넣기</h2>
+        <p>세로·가로 영상을 여러 개 넣어 주세요. 넣은 순서대로 컷에 하나씩 붙고, 나중에 순서를 바꿀 수 있어요.</p>
+      </div>
+
+      <div class="card">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="영상 파일 선택">
+          <div class="dz-icon">⬆️</div>
+          <div class="dz-title">영상 끌어다 놓기</div>
+          <div class="dz-sub">mp4 · mov · webm / 여러 개 한 번에 올려도 돼요</div>
+          <button class="btn primary" type="button" id="pickVideoBtn">파일 선택</button>
+          <input type="file" id="videoInput" accept="video/*" multiple hidden>
+        </div>
+        <p class="hint" id="videoHint">아이폰에서 찍은 mov 파일도 그대로 넣을 수 있어요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>넣은 영상 <span class="count" id="videoCount">0개</span></h3>
+          <button class="btn small" id="assignBtn">컷에 영상 자동 배분</button>
+        </div>
+        <div class="video-list" id="videoList"></div>
+        <div class="empty" id="videoEmpty">아직 넣은 영상이 없어요.</div>
+        <p class="hint">‹ › 로 순서를 바꾸면 아래 '영상 N' 번호가 함께 바뀝니다.</p>
+      </div>
+
+      <div class="panel-nav">
+        <button class="btn ghost" data-goto="1">← 이전</button>
+        <button class="btn primary" data-goto="3">다음: 대본·목소리 →</button>
+      </div>
+    </section>
+
+    <!-- ============ 3 ============ -->
+    <section class="panel" data-panel="3" hidden>
+      <div class="panel-head">
+        <h2>3. 대본·목소리</h2>
+        <p>한 줄이 한 컷이 돼요. 각 컷마다 어떤 영상의 몇 초부터 보여 줄지 정하고, 목소리를 입혀 주세요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>대본</h3>
+          <div class="row tight wrap">
+            <button class="btn small" id="exampleBtn">🥤 텀블러 예시 대본 불러오기</button>
+            <button class="btn small" id="aiScriptBtn">✨ AI로 다듬기</button>
+            <button class="btn small" id="clearScriptBtn">지우기</button>
+          </div>
+        </div>
+        <textarea id="scriptInput" class="textarea" rows="9" placeholder="한 줄에 한 컷씩 적어 주세요.&#10;예) 저 시어머니한테 텀블러 뺏겼잖아요!!!&#10;시어머니가 제 텀블러 보시더니&#10;'어머 예쁘다, 예쁘다' 하시는 거예요."></textarea>
+        <p class="hint">줄바꿈으로 컷이 자동으로 나뉘고, 빈 줄은 무시해요. 대본을 고치면 컷이 다시 나뉩니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>컷 <span class="count" id="cutCount">0개</span></h3>
+          <span class="hint" id="cutTotal">합계 0.0초</span>
+        </div>
+        <div class="cut-list" id="cutList"></div>
+        <div class="empty" id="cutEmpty">대본을 넣으면 컷이 여기에 나와요.</div>
+        <p class="hint">영상이 컷 길이보다 짧으면 마지막 화면에서 멈춰 있어요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>목소리</h3>
+          <span class="badge soft" id="audioStateBadge">무음</span>
+        </div>
+        <div class="row tight wrap">
+          <button class="btn" id="pickAudioBtn">🎙️ 목소리 파일 넣기</button>
+          <input type="file" id="audioInput" accept="audio/*" hidden>
+          <button class="btn ghost small" id="removeAudioBtn" hidden>빼기</button>
+        </div>
+        <div class="audio-info" id="audioInfo" hidden>
+          <div class="audio-name" id="audioName"></div>
+          <div class="hint" id="audioMeta"></div>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span class="field-label">소리 구성</span>
+            <select id="audioMode" class="input">
+              <option value="narration">내 목소리 (오디오 파일)</option>
+              <option value="original">영상 원본음</option>
+              <option value="none">무음 (자막만)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">재생 속도 <b id="speedVal">1.0x</b></span>
+            <input type="range" id="speedRange" min="1" max="1.5" step="0.05" value="1" class="range">
+          </label>
+        </div>
+
+        <div class="fit-box">
+          <div class="fit-line" id="fitLine">목소리 파일을 넣으면 길이에 맞춰 컷 길이를 자동으로 나눠 드려요.</div>
+          <button class="btn small" id="fitBtn" disabled>목소리 길이에 맞춰 컷 배분</button>
+        </div>
+      </div>
+
+      <div class="panel-nav">
+        <button class="btn ghost" data-goto="2">← 이전</button>
+        <button class="btn primary" data-goto="4">다음: 자막·합치기 →</button>
+      </div>
+    </section>
+
+    <!-- ============ 4 ============ -->
+    <section class="panel" data-panel="4" hidden>
+      <div class="panel-head">
+        <h2>4. 자막·영상 합치기</h2>
+        <p>9:16 세로 화면으로 미리 보고, 브라우저 안에서 바로 완성 영상으로 만들어 드려요.</p>
+      </div>
+
+      <div class="studio">
+        <div class="studio-left">
+          <div class="phone">
+            <canvas id="preview" width="720" height="1280"></canvas>
+            <button class="play-big" id="playBig" aria-label="소리와 함께 틀기">▶</button>
+          </div>
+
+          <button class="btn primary wide" id="playBtn">▶︎ 소리와 함께 틀기</button>
+
+          <div class="seek-wrap">
+            <input type="range" id="seekBar" min="0" max="1" step="0.01" value="0" class="range seek">
+            <div class="seek-labels"><span id="timeNow">0.0</span><span id="timeTotal">0.0</span></div>
+          </div>
+
+          <div class="timeline" id="timeline" aria-label="컷 타임라인"></div>
+          <div class="timeline-foot"><span>컷 <b id="tlCount">0</b>개</span><span id="tlNote" class="hint"></span></div>
+        </div>
+
+        <div class="studio-right">
+          <div class="card">
+            <div class="card-head"><h3>자막</h3></div>
+            <div class="grid-2">
+              <label class="field">
+                <span class="field-label">스타일</span>
+                <select id="subStyle" class="input">
+                  <option value="outline">흰 글씨 + 검정 테두리</option>
+                  <option value="highlight">노란 배경 강조</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">위치</span>
+                <select id="subPos" class="input">
+                  <option value="bottom">하단</option>
+                  <option value="center">중앙</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">글자 크기 <b id="sizeVal">54</b></span>
+              <input type="range" id="sizeRange" min="36" max="80" step="2" value="54" class="range">
+            </label>
+
+            <div class="switch-row">
+              <label class="switch">
+                <input type="checkbox" id="bannerOn" checked>
+                <span class="switch-ui"></span>
+                <span class="switch-text">상단 고지 배너</span>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">배너 문구</span>
+              <input type="text" id="bannerText" class="input" value="쿠팡 파트너스 활동으로 수수료를 제공받습니다">
+            </label>
+          </div>
+
+          <div class="card export-card">
+            <div class="card-head"><h3>내보내기</h3><span class="hint" id="exportHint"></span></div>
+            <button class="btn primary wide big" id="exportBtn">🎬 완성 영상 만들기 &amp; 다운로드</button>
+            <button class="btn wide" id="srtBtn">📝 SRT 자막 저장</button>
+
+            <div class="progress" id="progressWrap" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+              <div class="progress-text" id="progressText">0%</div>
+            </div>
+
+            <div class="export-result" id="exportResult" hidden>
+              <div class="er-title">✅ 저장할 파일이 준비됐어요</div>
+              <div class="er-meta" id="erMeta"></div>
+              <div class="row tight wrap">
+                <a class="btn primary small" id="downloadLink" download>⬇️ 다시 저장</a>
+                <a class="btn small" id="openLink" target="_blank" rel="noopener">새 탭에서 열기</a>
+              </div>
+              <p class="hint" id="erNote"></p>
+            </div>
+
+            <p class="hint">녹화는 실제 재생 시간만큼 걸려요(예: 15초 영상 → 약 15초). 만드는 동안 탭을 닫거나 다른 앱으로 전환하지 마세요.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-nav"><button class="btn ghost" data-goto="3">← 이전</button></div>
+    </section>
+
+  </div>
+</main>
+
+<!-- 설정 모달 -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h3 id="settingsTitle">⚙️ 설정</h3>
+      <button class="btn ghost icon" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="field">
+        <span class="field-label">Gemini API 키 <span class="tag">선택</span></span>
+        <input type="password" id="geminiKey" class="input" placeholder="AIza…" autocomplete="off">
+      </label>
+      <p class="hint">이 컴퓨터의 브라우저(localStorage)에만 저장돼요. 키가 없어도 내장 검색어 사전과 모든 편집 기능은 그대로 동작합니다. 키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있어요.</p>
+      <div class="row tight wrap">
+        <button class="btn primary small" id="saveKeyBtn">저장</button>
+        <button class="btn small" id="clearKeyBtn">키 지우기</button>
+      </div>
+      <hr>
+      <p class="hint"><b>저장되는 것</b> · 대본, 상품명, 자막 스타일, 배너 문구, 속도 설정이 이 브라우저에 남아요. 영상·오디오 파일 자체는 저장되지 않고, 새로고침하면 다시 넣어야 합니다.</p>
+      <button class="btn small danger" id="resetBtn">저장된 설정 모두 지우기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="video-stage" id="videoStage" aria-hidden="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
