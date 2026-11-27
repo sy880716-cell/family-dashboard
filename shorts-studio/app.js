@@ -266,7 +266,7 @@ function renderFinderChips() {
 
   const cats = $('#datalabCats');
   if (cats) cats.innerHTML = DATALAB_CATS.map(c =>
-    `<button class="chip" data-cat="${esc(c.name)}" title="데이터랩에서 ‘${esc(c.name)}’ 분야를 고르세요">${esc(c.name)}${c.sub ? ` <small>${esc(c.sub)}</small>` : ''}</button>`
+    `<a class="chip" href="${LINKS.datalab}" target="_blank" rel="noopener" data-cat="${esc(c.name)}" title="데이터랩에서 ‘${esc(c.name)}’ 분야를 고르세요">${esc(c.name)}${c.sub ? ` <small>${esc(c.sub)}</small>` : ''}</a>`
   ).join('');
 }
 
@@ -1797,19 +1797,18 @@ function bindEvents() {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     syncFinderLinks();
-    window.open($('#instaTagLink').href, '_blank', 'noopener');
+    $('#instaTagLink').click();
   });
   $('#xhsInput').addEventListener('input', () => { state.xhs = xhsWord(); syncFinderLinks(); saveSettings(); });
   $('#xhsInput').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     syncFinderLinks();
-    window.open($('#xhsLink').href, '_blank', 'noopener');
+    $('#xhsLink').click();
   });
   $('#datalabCats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]');
     if (!b) return;
-    window.open(LINKS.datalab, '_blank', 'noopener');
     toast(`열린 데이터랩에서 ‘${b.dataset.cat}’ 분야를 고르고 ‘조회하기’를 누르면 인기검색어 TOP 500이 나와요.`);
   });
   $('#xhsChips').addEventListener('click', (e) => {
