@@ -1050,12 +1050,6 @@ function drawSafeGuide() {
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(96,165,250,.9)';
   ctx.strokeRect(ix, top, W - ix * 2, H - top - bottom);
-  ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(96,165,250,.95)';
-  ctx.font = `700 22px ${FONT_STACK}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText('안전선 (미리보기 전용)', ix + 12, top + 12);
   ctx.restore();
 }
 
