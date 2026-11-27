@@ -1187,6 +1187,20 @@ function renderTimeline() {
    ========================================================== */
 let recorder = null, recChunks = [], recMime = '', recBlobUrl = '', recBlobName = '';
 let recQueue = [], recAttempt = 0, recFormat = 'auto';
+const LS_BAD = 'sss:badFormat';
+
+function containerKey(m) { return m.indexOf('mp4') >= 0 ? 'mp4' : 'webm'; }
+function badFormats() {
+  try { const v = JSON.parse(localStorage.getItem(LS_BAD) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function markBadFormat(key) {
+  const b = badFormats();
+  if (!b.includes(key)) { b.push(key); try { localStorage.setItem(LS_BAD, JSON.stringify(b)); } catch (e) { /* ignore */ } }
+}
+function clearBadFormat(key) {
+  const b = badFormats().filter(x => x !== key);
+  try { localStorage.setItem(LS_BAD, JSON.stringify(b)); } catch (e) { /* ignore */ }
+}
 
 function mimeList() {
   if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return [];
@@ -1214,11 +1228,14 @@ function buildQueue() {
   const seen = new Set();
   const out = [];
   for (const m of q) {
-    const key = m.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    const key = containerKey(m);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(m);
   }
+  // 이 브라우저에서 빈 파일이 나왔던 형식은 뒤로 보낸다
+  const bad = badFormats();
+  out.sort((a, b) => (bad.includes(containerKey(a)) ? 1 : 0) - (bad.includes(containerKey(b)) ? 1 : 0));
   return out;
 }
 
@@ -1299,6 +1316,7 @@ function onRecorderStop() {
 
   if (!blob.size) {
     // 이 형식으로 녹화가 안 되는 브라우저(예: 일부 Chrome의 MP4) → 다른 형식으로 한 번 더
+    markBadFormat(containerKey(mime));
     if (recAttempt + 1 < recQueue.length) {
       const was = mime.indexOf('mp4') >= 0 ? 'MP4' : 'WEBM';
       recAttempt++;
@@ -1316,6 +1334,7 @@ function onRecorderStop() {
   }
 
   setExportBusy(false);
+  clearBadFormat(containerKey(mime));
   const ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
   recBlobName = `쇼핑쇼츠_${stamp()}.${ext}`;
   if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
@@ -1691,5 +1710,17 @@ function init() {
   updatePlayButton();
   window.scrollTo({ top: 0 });
 }
+
+/* 예상치 못한 오류 표면화 (조용히 멈추지 않도록) */
+window.__studioErrors = [];
+window.addEventListener('error', (e) => {
+  window.__studioErrors.push(String(e.message || e));
+  console.error('[studio]', e.message);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const msg = String((e.reason && (e.reason.message || e.reason)) || 'unknown');
+  window.__studioErrors.push(msg);
+  console.error('[studio]', msg);
+});
 
 init();
