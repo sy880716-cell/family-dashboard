@@ -2106,7 +2106,7 @@ function bindEvents() {
    ========================================================== */
 function applyStateToUI() {
   $('#findProductInput').value = state.find || state.product || '';
-  $('#instaInput').value = state.insta || '';
+  $('#instaInput').value = state.insta || state.product || '';
   $('#xhsInput').value = state.xhs || '';
   $('#productInput').value = state.product || '';
   $('#scriptInput').value = state.script || '';
@@ -2129,6 +2129,10 @@ function applyStateToUI() {
 
 function init() {
   loadSettings();
+  if (!state.keywords.length && state.product) {
+    state.keywords = buildKeywords(state.product);
+    state.kwSource = '내장 사전';
+  }
   bindEvents();
   applyStateToUI();
   updateCodecBadge();
