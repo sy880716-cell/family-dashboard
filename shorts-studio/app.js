@@ -1895,12 +1895,14 @@ function bindEvents() {
   // 모바일: rednote가 검색 직행 주소를 404로 막아 두어, 검색어만 복사하고 첫 화면(새 탭)으로 보낸다
   $('#xhsLink').addEventListener('click', () => {
     if (!isMobileDevice()) return;
+    $('#xhsLink').href = REDNOTE_HOME; // 화면이 PC 기준으로 그려졌더라도 모바일에서는 첫 화면으로
     copySearchWordForMobile(xhsWord() || state.product);
   });
   // 2단계 추천 검색어의 小红书 칩도 모바일에서는 같은 방식
   $('#kwList').addEventListener('click', (e) => {
     const a = e.target.closest('[data-xhs-open]');
     if (!a || !isMobileDevice()) return;
+    a.href = REDNOTE_HOME;
     copySearchWordForMobile(a.dataset.xhsOpen);
   });
   $('#xhsCopyBtn').addEventListener('click', async () => {
