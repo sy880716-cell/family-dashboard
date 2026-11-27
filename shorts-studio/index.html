@@ -7,7 +7,7 @@
 <title>🎬 쇼핑 쇼츠 스튜디오</title>
 <meta name="description" content="상품 찾기부터 샤오홍슈·도우인 영상 찾기, 대본·목소리·자막까지, 브라우저 안에서 바로 만드는 9:16 쇼핑 쇼츠 제작 도구">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -28,8 +28,8 @@
   <aside class="sidebar" aria-label="단계">
     <ol class="steplist" id="stepList">
       <li><button class="step" data-step="1"><span class="num">1</span><span class="label">상품 찾기</span><span class="tick" aria-hidden="true">✓</span></button></li>
-      <li><button class="step" data-step="2"><span class="num">2</span><span class="label">영상 찾기</span><span class="tick" aria-hidden="true">✓</span></button></li>
-      <li><button class="step" data-step="3"><span class="num">3</span><span class="label">해외 검색어</span><span class="tick" aria-hidden="true">✓</span></button></li>
+      <li><button class="step" data-step="2"><span class="num">2</span><span class="label">해외 검색어</span><span class="tick" aria-hidden="true">✓</span></button></li>
+      <li><button class="step" data-step="3"><span class="num">3</span><span class="label">영상 찾기</span><span class="tick" aria-hidden="true">✓</span></button></li>
       <li><button class="step" data-step="4"><span class="num">4</span><span class="label">영상 넣기</span><span class="tick" aria-hidden="true">✓</span></button></li>
       <li><button class="step" data-step="5"><span class="num">5</span><span class="label">대본·목소리</span><span class="tick" aria-hidden="true">✓</span></button></li>
       <li><button class="step" data-step="6"><span class="num">6</span><span class="label">자막·영상 합치기</span><span class="tick" aria-hidden="true">✓</span></button></li>
@@ -45,7 +45,7 @@
     <section class="panel" data-panel="1">
       <div class="panel-head">
         <h2>1. 상품 찾기</h2>
-        <p>요즘 사람들이 많이 찾는 상품을 먼저 고르고, 인스타그램에서 반응까지 확인해요. 정한 상품명은 2·3단계로 그대로 넘어갑니다.</p>
+        <p>요즘 사람들이 많이 찾는 상품을 먼저 고르고, 인스타그램에서 반응까지 확인해요. 정한 상품명은 2단계 해외 검색어와 3단계 영상 찾기 검색어로 그대로 넘어갑니다.</p>
       </div>
 
       <div class="card">
@@ -61,7 +61,7 @@
           </div>
         </label>
         <div class="chips" id="findChips"></div>
-        <p class="hint">확정하면 <b>2단계 영상 찾기</b>의 검색어와 <b>3단계 해외 검색어</b>가 이 상품명으로 함께 맞춰져요.</p>
+        <p class="hint">확정하면 <b>2단계 해외 검색어</b>가 이 상품명 기준으로 만들어지고, <b>3단계 영상 찾기</b> 검색어까지 함께 맞춰져요.</p>
         <div class="find-actions">
           <a class="btn small" id="naverShopLink" href="https://search.shopping.naver.com/" target="_blank" rel="noopener">🛍️ 네이버쇼핑에서 보기</a>
         </div>
@@ -104,62 +104,14 @@
         </div>
       </div>
 
-      <div class="panel-nav"><button class="btn primary" data-goto="2">다음: 영상 찾기 →</button></div>
+      <div class="panel-nav"><button class="btn primary" data-goto="2">다음: 해외 검색어 →</button></div>
     </section>
 
-    <!-- ============ 2. 영상 찾기 ============ -->
+    <!-- ============ 2. 해외 검색어 ============ -->
     <section class="panel" data-panel="2" hidden>
       <div class="panel-head">
-        <h2>2. 영상 찾기</h2>
-        <p>샤오홍슈(小红书)·도우인(抖音)에서 쓸 만한 영상을 찾아 내려받은 뒤, 4단계 ‘영상 넣기’에 올려 주세요.</p>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>🔴 샤오홍슈 · 도우인 검색</h3>
-          <span class="hint" id="xhsHint"></span>
-        </div>
-        <label class="field">
-          <span class="field-label">검색어 <span class="tag">중국어가 잘 잡혀요</span></span>
-          <div class="row tight">
-            <input id="xhsInput" type="text" class="input" placeholder="예: 保温杯" autocomplete="off">
-            <a class="btn primary" id="xhsLink" href="https://www.xiaohongshu.com/explore" target="_blank" rel="noopener">샤오홍슈 검색</a>
-          </div>
-        </label>
-        <div class="chips" id="xhsChips"></div>
-        <div class="find-actions">
-          <a class="btn" id="douyinLink" href="https://www.douyin.com/" target="_blank" rel="noopener">🎵 도우인에서 검색</a>
-          <button class="btn" id="xhsCopyBtn">📋 검색어 복사</button>
-        </div>
-        <p class="hint">1단계에서 정한 상품명이나 3단계에서 만든 중국어 검색어를 누르면 검색창에 바로 들어가요. 샤오홍슈는 <b>로그인 없이도</b> 검색 결과 일부가 보입니다.</p>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>⬇️ 영상 내려받기 — dlbunny</h3>
-          <span class="badge warn"><i></i>새 창으로 열려요</span>
-        </div>
-        <p class="hint">dlbunny는 다른 사이트 안에 넣는 것이 막혀 있어요(<b>X-Frame-Options: SAMEORIGIN</b>). 아래 버튼으로 새 창에서 열어 주세요. 무료·회원가입 없이·워터마크 없이 받을 수 있어요.</p>
-        <a class="btn primary wide big" id="dlbunnyLink" href="https://dlbunny.com/ko/xhs" target="_blank" rel="noopener">dlbunny 샤오홍슈 다운로더 바로 열기 →</a>
-        <ol class="mini-steps">
-          <li>샤오홍슈에서 영상을 연 뒤 <b>공유 → 링크 복사</b></li>
-          <li>dlbunny에 붙여넣고 <b>분석(다운로드)</b> 누르기</li>
-          <li>받은 mp4 파일을 4단계 ‘영상 넣기’에 올리기</li>
-        </ol>
-        <div class="note">남의 영상을 그대로 올리면 저작권·초상권 문제가 될 수 있어요. 내가 산 상품을 직접 찍거나, 구도·자막·구성을 충분히 바꿔 쓰세요.</div>
-      </div>
-
-      <div class="panel-nav">
-        <button class="btn ghost" data-goto="1">← 이전</button>
-        <button class="btn primary" data-goto="3">다음: 해외 검색어 →</button>
-      </div>
-    </section>
-
-    <!-- ============ 3. 해외 검색어 ============ -->
-    <section class="panel" data-panel="3" hidden>
-      <div class="panel-head">
-        <h2>3. 해외 검색어</h2>
-        <p>상품명을 넣으면 샤오홍슈(小红书)·도우인(抖音)에서 실제로 많이 쓰이는 중국어 검색어를 만들어 드려요.</p>
+        <h2>2. 해외 검색어</h2>
+        <p>1단계에서 정한 상품명으로 샤오홍슈(小红书)·도우인(抖音)에서 실제로 많이 쓰이는 중국어 검색어를 만들어 드려요. 여기서 고른 검색어가 3단계 영상 찾기로 그대로 넘어갑니다.</p>
       </div>
 
       <div class="card">
@@ -188,6 +140,54 @@
         </div>
         <p class="hint" id="aiHint">설정에서 Gemini API 키를 넣으면 AI가 상품에 맞는 검색어를 더 뽑아 줍니다. 키가 없어도 위 내장 사전으로 100% 동작해요.</p>
         <button id="aiKwBtn" class="btn">✨ AI로 검색어 더 뽑기</button>
+      </div>
+
+      <div class="panel-nav">
+        <button class="btn ghost" data-goto="1">← 이전</button>
+        <button class="btn primary" data-goto="3">다음: 영상 찾기 →</button>
+      </div>
+    </section>
+
+    <!-- ============ 3. 영상 찾기 ============ -->
+    <section class="panel" data-panel="3" hidden>
+      <div class="panel-head">
+        <h2>3. 영상 찾기</h2>
+        <p>2단계에서 만든 중국어 검색어로 샤오홍슈(小红书)·도우인(抖音)에서 쓸 만한 영상을 찾아 내려받은 뒤, 4단계 ‘영상 넣기’에 올려 주세요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>🔴 샤오홍슈 · 도우인 검색</h3>
+          <span class="hint" id="xhsHint"></span>
+        </div>
+        <label class="field">
+          <span class="field-label">검색어 <span class="tag">중국어가 잘 잡혀요</span></span>
+          <div class="row tight">
+            <input id="xhsInput" type="text" class="input" placeholder="예: 保温杯" autocomplete="off">
+            <a class="btn primary" id="xhsLink" href="https://www.xiaohongshu.com/explore" target="_blank" rel="noopener">샤오홍슈 검색</a>
+          </div>
+        </label>
+        <div class="chips" id="xhsChips"></div>
+        <div class="find-actions">
+          <a class="btn" id="douyinLink" href="https://www.douyin.com/" target="_blank" rel="noopener">🎵 도우인에서 검색</a>
+          <button class="btn" id="xhsCopyBtn">📋 검색어 복사</button>
+        </div>
+        <p class="hint">2단계에서 만든 중국어 검색어(그리고 1단계 상품명)를 누르면 검색창에 바로 들어가요. 샤오홍슈는 <b>로그인 없이도</b> 검색 결과 일부가 보입니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>⬇️ 영상 내려받기 — dlbunny</h3>
+          <span class="badge warn"><i></i>새 창으로 열려요</span>
+        </div>
+        <p class="hint">dlbunny는 다른 사이트 안에 넣는 것이 막혀 있어요(<b>X-Frame-Options: SAMEORIGIN</b>). 아래 버튼으로 새 창에서 열어 주세요. 무료·회원가입 없이·워터마크 없이 받을 수 있어요.</p>
+        <a class="btn primary wide big" id="dlbunnyLink" href="https://dlbunny.com/ko/xhs" target="_blank" rel="noopener">dlbunny 샤오홍슈 다운로더 바로 열기 →</a>
+        <ol class="mini-steps">
+          <li>샤오홍슈에서 영상을 연 뒤 <b>공유 → 링크 복사</b></li>
+          <li>dlbunny에 붙여넣고 <b>분석(다운로드)</b> 누르기</li>
+          <li>받은 mp4 파일을 4단계 ‘영상 넣기’에 올리기</li>
+        </ol>
+        <div class="note">남의 영상을 그대로 올리면 저작권·초상권 문제가 될 수 있어요. 내가 산 상품을 직접 찍거나, 구도·자막·구성을 충분히 바꿔 쓰세요.</div>
       </div>
 
       <div class="panel-nav">
@@ -463,6 +463,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="video-stage" id="videoStage" aria-hidden="true"></div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

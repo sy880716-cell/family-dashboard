@@ -156,8 +156,20 @@ function goTo(n, opts = {}) {
   updateTicks();
   if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   if (n === 6) { refreshPreview(60); syncTransformUI(); }
-  if (n === 1 || n === 2) {
-    if (n === 2 && !xhsWord() && state.product) {
+  if (n === 2) {
+    // 2단계 해외 검색어 — 1단계 상품명이 있으면 중국어 검색어를 미리 만들어 둔다
+    if ($('#productInput') && !valOf('#productInput') && state.product) $('#productInput').value = state.product;
+    if (!state.keywords.length && state.product) {
+      state.keywords = buildKeywords(state.product);
+      state.kwSource = '내장 사전';
+      renderKeywords();
+    }
+    renderXhsChips();
+    syncFinderLinks();
+  }
+  if (n === 3) {
+    // 3단계 영상 찾기 — 2단계에서 만든 중국어 검색어를 검색창에 채운다
+    if (!xhsWord() && state.product) {
       const v = state.keywords[0] || state.product;
       state.xhs = v;
       if ($('#xhsInput')) $('#xhsInput').value = v;
@@ -165,6 +177,7 @@ function goTo(n, opts = {}) {
     renderXhsChips();
     syncFinderLinks();
   }
+  if (n === 1) syncFinderLinks();
   saveSettings();
 }
 
@@ -182,8 +195,8 @@ function refreshPreview(delay = 80) {
 function updateTicks() {
   const done = {
     1: !!state.product,
-    2: !!(state.xhs || state.keywords.length),
-    3: state.keywords.length > 0,
+    2: state.keywords.length > 0,
+    3: !!(state.xhs || state.keywords.length),
     4: state.videos.length > 0,
     5: state.cuts.length > 0,
     6: state.exported,
@@ -195,7 +208,7 @@ function updateTicks() {
 }
 
 /* ==========================================================
-   1. 상품 찾기 · 2. 영상 찾기  (바깥 사이트는 새 창으로 열기)
+   1. 상품 찾기 · 3. 영상 찾기  (바깥 사이트는 새 창으로 열기)
    ========================================================== */
 const LINKS = {
   datalab: 'https://datalab.naver.com/shoppingInsight/sCategory.naver',
@@ -282,7 +295,7 @@ function renderXhsChips() {
   box.hidden = !list.length;
 }
 
-/* 상품명 확정 — 2단계·3단계 검색어를 한 번에 맞춘다 */
+/* 상품명 확정 — 2단계 해외 검색어·3단계 영상 찾기 검색어를 한 번에 맞춘다 */
 function setProduct(raw, opts = {}) {
   const v = String(raw || '').trim();
   if (!v) {
@@ -314,7 +327,7 @@ function setProduct(raw, opts = {}) {
 }
 
 /* ==========================================================
-   1. 상품 · 해외 검색어
+   2. 해외 검색어
    ========================================================== */
 const KEYWORD_DICT = [
   { keys: ['텀블러', '보온병', '보틀', '물병', '물컵'], terms: ['保温杯', '大容量水杯', '高颜值保温杯', '学生党水杯'] },
@@ -1776,15 +1789,15 @@ function bindEvents() {
   $$('.step').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.step))));
   $$('[data-goto]').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.goto))));
 
-  // 1단계 상품 찾기 · 2단계 영상 찾기
+  // 1단계 상품 찾기 · 3단계 영상 찾기
   renderFinderChips();
   $('#findChips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-find]');
     if (!b) return;
-    if (setProduct(b.dataset.find)) toast(`‘${b.dataset.find}’로 정했어요. 2단계 검색어까지 채워 뒀습니다.`);
+    if (setProduct(b.dataset.find)) toast(`‘${b.dataset.find}’로 정했어요. 2단계 해외 검색어까지 채워 뒀습니다.`);
   });
   $('#findSaveBtn').addEventListener('click', () => {
-    if (setProduct(findWord())) toast(`‘${state.product}’로 정했어요. 2단계 검색어까지 채워 뒀습니다.`);
+    if (setProduct(findWord())) toast(`‘${state.product}’로 정했어요. 2단계 해외 검색어까지 채워 뒀습니다.`);
   });
   $('#findProductInput').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
