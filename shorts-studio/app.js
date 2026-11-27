@@ -111,7 +111,7 @@ function saveSettings() {
         step: state.step, product: state.product, script: state.script,
         speed: state.speed, audioMode: state.audioMode, subStyle: state.subStyle,
         subPos: state.subPos, subSize: state.subSize, banner: state.banner,
-        bannerText: state.bannerText, exported: state.exported,
+        bannerText: state.bannerText, exported: state.exported, fmt: recFormat,
       }));
     } catch (e) { /* 저장 공간이 없어도 동작에는 지장 없음 */ }
   }, 250);
@@ -131,6 +131,7 @@ function loadSettings() {
   if (typeof s.banner === 'boolean') state.banner = s.banner;
   if (typeof s.bannerText === 'string') state.bannerText = s.bannerText;
   if (typeof s.exported === 'boolean') state.exported = s.exported;
+  if (['auto', 'mp4', 'webm'].includes(s.fmt)) recFormat = s.fmt;
   if (typeof s.step === 'number' && s.step >= 1 && s.step <= 4) state.step = s.step;
 }
 
@@ -1185,10 +1186,11 @@ function renderTimeline() {
    내보내기 — MediaRecorder
    ========================================================== */
 let recorder = null, recChunks = [], recMime = '', recBlobUrl = '', recBlobName = '';
+let recQueue = [], recAttempt = 0, recFormat = 'auto';
 
-function pickMime() {
-  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
-  const cands = [
+function mimeList() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return [];
+  const all = [
     'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
     'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
     'video/mp4;codecs=h264,aac',
@@ -1197,30 +1199,53 @@ function pickMime() {
     'video/webm;codecs=vp8,opus',
     'video/webm',
   ];
-  for (const c of cands) {
-    try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) { /* ignore */ }
+  return all.filter(c => { try { return MediaRecorder.isTypeSupported(c); } catch (e) { return false; } });
+}
+
+function buildQueue() {
+  const all = mimeList();
+  const mp4 = all.filter(m => m.indexOf('mp4') >= 0);
+  const webm = all.filter(m => m.indexOf('webm') >= 0);
+  let q;
+  if (recFormat === 'webm') q = webm.concat(mp4);
+  else if (recFormat === 'mp4') q = mp4.concat(webm);
+  else q = mp4.concat(webm);
+  // 코덱이 붙은 첫 후보만 시도하고, 같은 컨테이너의 나머지는 건너뛴다
+  const seen = new Set();
+  const out = [];
+  for (const m of q) {
+    const key = m.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(m);
   }
-  return '';
+  return out;
+}
+
+function pickMime() {
+  const q = buildQueue();
+  return q.length ? q[0] : '';
 }
 
 function updateCodecBadge() {
   const badge = $('#codecBadge');
-  const mime = pickMime();
+  const q = buildQueue();
   const canvasOk = !!canvas.captureStream;
-  if (!window.MediaRecorder || !mime || !canvasOk) {
+  if (!window.MediaRecorder || !q.length || !canvasOk) {
     badge.className = 'badge warn';
     badge.innerHTML = '<i></i>녹화 미지원 브라우저';
-    $('#exportHint').textContent = 'Chrome · Edge 또는 iPhone Safari에서 열어 주세요';
+    $('#exportHint').textContent = 'Chrome · Edge 또는 iPhone Safari';
     $('#exportBtn').disabled = true;
-  } else {
-    const ext = mime.includes('mp4') ? 'MP4' : 'WEBM';
-    badge.className = 'badge ok';
-    badge.innerHTML = `<i></i>녹화 ${ext}`;
-    $('#exportHint').textContent = `저장 형식 ${ext}`;
-    const engine = $('#engineBadge');
-    engine.className = 'badge ok';
-    engine.innerHTML = '<i></i>합치기 엔진 준비됨';
+    return '';
   }
+  const mime = q[0];
+  const ext = mime.indexOf('mp4') >= 0 ? 'MP4' : 'WEBM';
+  badge.className = 'badge ok';
+  badge.innerHTML = `<i></i>녹화 ${ext}`;
+  $('#exportHint').textContent = `저장 형식 ${ext}`;
+  const engine = $('#engineBadge');
+  engine.className = 'badge ok';
+  engine.innerHTML = '<i></i>합치기 엔진 준비됨';
   return mime;
 }
 
@@ -1229,7 +1254,7 @@ function startRecorder() {
   if (ac && destNode && state.audioMode !== 'none') {
     destNode.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
   }
-  recMime = pickMime() || '';
+  recMime = recQueue[recAttempt] || '';
   recChunks = [];
   const opts = { videoBitsPerSecond: 5_500_000 };
   if (recMime) opts.mimeType = recMime;
@@ -1271,14 +1296,27 @@ function onRecorderStop() {
   recChunks = [];
   player.exporting = false;
   player.playing = false;
-  setExportBusy(false);
 
   if (!blob.size) {
-    toast('녹화된 내용이 없어요. 다시 시도해 주세요.');
+    // 이 형식으로 녹화가 안 되는 브라우저(예: 일부 Chrome의 MP4) → 다른 형식으로 한 번 더
+    if (recAttempt + 1 < recQueue.length) {
+      const was = mime.indexOf('mp4') >= 0 ? 'MP4' : 'WEBM';
+      recAttempt++;
+      const next = recQueue[recAttempt].indexOf('mp4') >= 0 ? 'MP4' : 'WEBM';
+      toast(`${was} 저장이 이 브라우저에서 안 돼서 ${next}로 다시 만들게요.`);
+      setExportBusy(true);
+      startPlayback({ fromStart: true, exporting: true }).then(ok => {
+        if (!ok) { player.exporting = false; setExportBusy(false); }
+      }).catch(() => { player.exporting = false; setExportBusy(false); });
+      return;
+    }
+    setExportBusy(false);
+    toast('녹화된 내용이 없어요. 다른 브라우저(Chrome·Edge·Safari)에서 다시 시도해 주세요.');
     return;
   }
 
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  setExportBusy(false);
+  const ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
   recBlobName = `쇼핑쇼츠_${stamp()}.${ext}`;
   if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
   recBlobUrl = URL.createObjectURL(blob);
@@ -1324,6 +1362,10 @@ async function beginExport() {
   if (!pickMime()) { toast('이 브라우저는 녹화를 지원하지 않아요.'); return; }
 
   if (state.step !== 4) goTo(4, { keepScroll: true });
+
+  recQueue = buildQueue();
+  recAttempt = 0;
+  if (!recQueue.length) { toast('이 브라우저는 녹화 형식을 지원하지 않아요.'); return; }
 
   setExportBusy(true);
 
@@ -1567,6 +1609,11 @@ function bindEvents() {
   // 내보내기
   $('#exportBtn').addEventListener('click', beginExport);
   $('#srtBtn').addEventListener('click', saveSrt);
+  $('#fmtSelect').addEventListener('change', (e) => {
+    recFormat = e.target.value;
+    updateCodecBadge();
+    saveSettings();
+  });
 
   // 설정
   $('#settingsBtn').addEventListener('click', openSettings);
@@ -1612,6 +1659,7 @@ function bindEvents() {
 function applyStateToUI() {
   $('#productInput').value = state.product || '';
   $('#scriptInput').value = state.script || '';
+  $('#fmtSelect').value = recFormat;
   $('#audioMode').value = state.audioMode;
   $('#speedRange').value = String(state.speed);
   $('#speedVal').textContent = state.speed.toFixed(2).replace(/0$/, '') + 'x';
