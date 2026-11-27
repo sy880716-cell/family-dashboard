@@ -106,6 +106,18 @@ function copySearchWordForMobile(word) {
     : `복사가 안 됐어요. ‘${w}’를 길게 눌러 직접 복사해 주세요.`));
 }
 
+/* 복사하며 포커스가 옮겨 가도 첫 화면이 확실히 열리도록, 이동은 앵커 기본 동작에 맡기지 않고 직접 처리한다 */
+function openXhsHomeForMobile(word, ev) {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  copySearchWordForMobile(word);
+  try {
+    const w = window.open(REDNOTE_HOME, '_blank');
+    if (w) { try { w.opener = null; } catch (e) { /* ignore */ } return; }
+  } catch (e) { /* ignore */ }
+  // 새 탭이 막혔을 때는 같은 창에서 연다 (도구 상태는 브라우저에 저장돼 있어 뒤로 가면 그대로예요)
+  try { window.location.href = REDNOTE_HOME; } catch (e) { /* ignore */ }
+}
+
 /* ---------------- 상태 ---------------- */
 const state = {
   step: 1,
@@ -1881,17 +1893,15 @@ function bindEvents() {
     toast(`검색어를 넣었어요: ${b.dataset.xhs}`);
   });
   // 모바일: rednote가 검색 직행 주소를 404로 막아 두어, 검색어만 복사하고 첫 화면으로 보낸다
-  $('#xhsLink').addEventListener('click', () => {
+  $('#xhsLink').addEventListener('click', (e) => {
     if (!isMobileDevice()) return;
-    $('#xhsLink').href = REDNOTE_HOME;
-    copySearchWordForMobile(xhsWord() || state.product);
+    openXhsHomeForMobile(xhsWord() || state.product, e);
   });
   // 2단계 추천 검색어의 小红书 칩도 모바일에서는 같은 방식
   $('#kwList').addEventListener('click', (e) => {
     const a = e.target.closest('[data-xhs-open]');
     if (!a || !isMobileDevice()) return;
-    a.href = REDNOTE_HOME;
-    copySearchWordForMobile(a.dataset.xhsOpen);
+    openXhsHomeForMobile(a.dataset.xhsOpen, e);
   });
   $('#xhsCopyBtn').addEventListener('click', async () => {
     const v = xhsWord() || state.product;
