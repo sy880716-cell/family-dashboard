@@ -2064,22 +2064,29 @@ function bindEvents() {
   });
 
   // 목소리
-  // 목소리 — TTSMaker로 대본을 읽혀 MP3를 받아 올린다. 새 탭이 열리기 전에 복사를 끝내야
-  //  모바일에서도 붙여넣기가 돼서, 클릭 순간에 끝나는 동기 복사(copyTextNow)를 먼저 쓴다.
+  // 목소리 — TTSMaker로 대본을 읽혀 MP3를 받아 올린다.
+  //  복사 버튼은 클릭 순간에 끝나는 동기 복사(copyTextNow)를 먼저 쓴다.
+  //  TTSMaker 링크는 새 탭이 열려야 해서, 포커스를 건드리지 않는 비동기 클립보드를 먼저 쓴다.
+  //  (동기 복사는 선택 영역을 바꿔 일부 모바일 브라우저에서 새 탭 이동을 막을 수 있다.)
   const scriptText = () => $('#scriptInput').value.trim();
   const TTS_COPY_TOAST = '대본을 복사했어요. TTSMaker에 붙여넣어 주세요.';
+  const TTS_COPY_FAIL = '복사가 안 됐어요. 대본을 길게 눌러 직접 복사해 주세요.';
   $('#copyScriptBtn').addEventListener('click', async () => {
     const text = scriptText();
     if (!text) { toast('먼저 위에 대본을 입력해 주세요.'); return; }
     if (copyTextNow(text)) { toast(TTS_COPY_TOAST, 4000); return; }
     const ok = await copyText(text);
-    toast(ok ? TTS_COPY_TOAST : '복사가 안 됐어요. 대본을 길게 눌러 직접 복사해 주세요.', 4000);
+    toast(ok ? TTS_COPY_TOAST : TTS_COPY_FAIL, 4000);
   });
   $('#ttsmakerLink').addEventListener('click', () => {
     const text = scriptText();
     if (!text) return;
-    if (copyTextNow(text)) { toast(TTS_COPY_TOAST, 5000); return; }
-    copyText(text).then(ok => { if (ok) toast(TTS_COPY_TOAST, 5000); });
+    const done = (ok) => { if (ok) toast(TTS_COPY_TOAST, 5000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => done(true), () => copyText(text).then(done));
+      return;
+    }
+    copyText(text).then(done);
   });
   $('#pickAudioBtn').addEventListener('click', () => $('#audioInput').click());
   $('#audioInput').addEventListener('change', async (e) => {
