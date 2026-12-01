@@ -256,7 +256,7 @@ const LINKS = {
   datalab: 'https://datalab.naver.com/shoppingInsight/sCategory.naver',
   naverShop: 'https://search.shopping.naver.com/',
   dlbunny: 'https://dlbunny.com/ko/xhs',
-  sssinsta: 'https://sssinstagram.com/ko',
+  saveclip: 'https://saveclip.app/ko9/download-video-instagram',
   xhs: 'https://www.rednote.com/explore',
   douyin: 'https://www.douyin.com/',
   instaExplore: 'https://www.instagram.com/explore/',
@@ -2064,6 +2064,23 @@ function bindEvents() {
   });
 
   // 목소리
+  // 목소리 — TTSMaker로 대본을 읽혀 MP3를 받아 올린다. 새 탭이 열리기 전에 복사를 끝내야
+  //  모바일에서도 붙여넣기가 돼서, 클릭 순간에 끝나는 동기 복사(copyTextNow)를 먼저 쓴다.
+  const scriptText = () => $('#scriptInput').value.trim();
+  const TTS_COPY_TOAST = '대본을 복사했어요. TTSMaker에 붙여넣어 주세요.';
+  $('#copyScriptBtn').addEventListener('click', async () => {
+    const text = scriptText();
+    if (!text) { toast('먼저 위에 대본을 입력해 주세요.'); return; }
+    if (copyTextNow(text)) { toast(TTS_COPY_TOAST, 4000); return; }
+    const ok = await copyText(text);
+    toast(ok ? TTS_COPY_TOAST : '복사가 안 됐어요. 대본을 길게 눌러 직접 복사해 주세요.', 4000);
+  });
+  $('#ttsmakerLink').addEventListener('click', () => {
+    const text = scriptText();
+    if (!text) return;
+    if (copyTextNow(text)) { toast(TTS_COPY_TOAST, 5000); return; }
+    copyText(text).then(ok => { if (ok) toast(TTS_COPY_TOAST, 5000); });
+  });
   $('#pickAudioBtn').addEventListener('click', () => $('#audioInput').click());
   $('#audioInput').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
